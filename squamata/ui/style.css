@@ -233,14 +233,6 @@ body:not(.pret) { visibility: hidden; }
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 8px; }
 .logo { width: 26px; height: 26px; flex: none; }
 .fichier { display: flex; align-items: center; gap: 7px; min-width: 0; }
-#nom-fichier {
-  font-weight: 600;
-  font-size: 13.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 34vw;
-}
 /* État du fichier : « Modifié », « Pas encore enregistré », « ✓ Enregistré » */
 .etiquette-fichier {
   display: inline-flex;

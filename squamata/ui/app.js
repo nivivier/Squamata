@@ -497,7 +497,6 @@ function majModification() {
   } else if (!minuteurEnregistre) {
     etiquette.hidden = true;
   }
-  $("#nom-fichier").textContent = actif.nom;
   $("#btn-enregistrer").classList.toggle("a-enregistrer", modifie);
   const el = $("#onglets .onglet.actif");
   if (el) el.classList.toggle("modifie", modifie);
