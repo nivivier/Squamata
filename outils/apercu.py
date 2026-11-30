@@ -39,7 +39,7 @@ INFOS = {
     "fonctions": sorted(n for n in dir(builtins) if not n.startswith("_") and n not in keyword.kwlist),
     "modules": _contenu_modules(),
     "modulesStandards": sorted(getattr(sys, "stdlib_module_names", ["math", "random"])),
-    "fichier": {"nom": "premier_programme.py", "contenu": EXEMPLE},
+    "fichier": {"nom": "premier_programme.py", "contenu": EXEMPLE, "ref": "/eleve/premier_programme.py"},
 }
 
 ERREUR = {
@@ -66,8 +66,15 @@ window.pywebview = { api: new Proxy({}, { get: (_, nom) => async (...args) => {
     return null;
   }
   if (nom === "arreter") { setTimeout(() => squamata.recevoir([["fin", {code: -9, arrete: true}]]), 100); return null; }
-  if (nom === "enregistrer" || nom === "enregistrer_sous") return { nom: "premier_programme.py" };
-  if (nom === "nouveau") return { nom: "sans titre" };
+  if (nom === "enregistrer" && args[0]) return { nom: args[0].split("/").pop(), ref: args[0] };
+  if (nom === "enregistrer" || nom === "enregistrer_sous") {
+    const n = "programme_" + (window.__n = (window.__n || 0) + 1) + ".py";
+    return n ? { nom: n, ref: "/eleve/" + n } : null;
+  }
+  if (nom === "ouvrir") {
+    const n = "outils.py";
+    return n ? { nom: n, ref: "/eleve/" + n, contenu: "def double(x):\\n    return 2 * x\\n" } : null;
+  }
   if (nom === "changer_reglages") return INFOS.reglages;
   return null;
 }})};

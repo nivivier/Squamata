@@ -61,10 +61,17 @@ def _lire_fichier(chemin):
 
 
 class Api:
+    """Pont entre l'interface et Python.
+
+    Plusieurs fichiers peuvent être ouverts (onglets) : c'est l'interface qui sait
+    quel onglet correspond à quel fichier. Chaque onglet a une « référence » :
+    le chemin complet de son fichier, ou None s'il n'a jamais été enregistré.
+    """
+
     def __init__(self, fichier_initial=None):
         self._fenetre = None
-        self._chemin = None
-        self._modifie = False
+        self._titre = "sans titre"
+        self._modifie = False          # au moins un onglet a des modifications non enregistrées
         self._fermeture_autorisee = False
         self._executeur = Executeur()
         self._chemin_execute = None
@@ -79,7 +86,6 @@ class Api:
         fichier = None
         if self._fichier_initial:
             fichier = self._ouvrir_chemin(self._fichier_initial)
-        self._maj_titre()
         return {
             "reglages": self._reglages,
             "plateforme": {"win32": "windows", "darwin": "mac"}.get(sys.platform, "linux"),
@@ -97,37 +103,30 @@ class Api:
     # ------------------------------------------------------------------
     # Fichiers
     # ------------------------------------------------------------------
-    def _nom(self):
-        return os.path.basename(self._chemin) if self._chemin else "sans titre"
+    @staticmethod
+    def _nom(ref):
+        return os.path.basename(ref) if ref else "sans titre"
 
-    def _maj_titre(self):
-        if self._fenetre:
-            marque = " (modifié)" if self._modifie else ""
-            self._fenetre.set_title("%s%s — %s" % (self._nom(), marque, NOM))
-
-    def signaler_modification(self, modifie):
+    def signaler_modification(self, modifie, titre=None):
+        """modifie : un onglet au moins n'est pas enregistré ; titre : celui de la fenêtre."""
         self._modifie = bool(modifie)
-        self._maj_titre()
+        if titre and self._fenetre:
+            self._fenetre.set_title("%s — %s" % (titre, NOM))
 
-    def _dossier_initial(self):
-        if self._chemin:
-            return os.path.dirname(self._chemin)
+    def _dossier_initial(self, ref=None):
+        if ref and os.path.isdir(os.path.dirname(ref)):
+            return os.path.dirname(ref)
         dossier = self._reglages.get("dernier_dossier")
         return dossier if dossier and os.path.isdir(dossier) else os.path.expanduser("~")
 
-    def _memoriser_dossier(self):
-        self._reglages["dernier_dossier"] = os.path.dirname(self._chemin)
+    def _memoriser_dossier(self, chemin):
+        self._reglages["dernier_dossier"] = os.path.dirname(chemin)
         parametres.enregistrer(self._reglages)
 
-    def nouveau(self):
-        self._chemin = None
-        self._modifie = False
-        self._maj_titre()
-        return {"nom": self._nom()}
-
-    def ouvrir(self):
+    def ouvrir(self, ref=None):
+        """ref : fichier de l'onglet affiché (la fenêtre s'ouvre dans son dossier)."""
         choix = self._fenetre.create_file_dialog(
-            webview.FileDialog.OPEN, directory=self._dossier_initial(), file_types=TYPES_FICHIERS)
+            webview.FileDialog.OPEN, directory=self._dossier_initial(ref), file_types=TYPES_FICHIERS)
         if not choix:
             return None
         return self._ouvrir_chemin(choix[0] if isinstance(choix, (list, tuple)) else choix)
@@ -138,33 +137,27 @@ class Api:
             contenu = _lire_fichier(chemin)
         except OSError as exc:
             return {"erreur": "Impossible d'ouvrir « %s » : %s" % (os.path.basename(chemin), exc.strerror or exc)}
-        self._chemin = chemin
-        self._modifie = False
-        self._memoriser_dossier()
-        self._maj_titre()
-        return {"nom": self._nom(), "contenu": contenu}
+        self._memoriser_dossier(chemin)
+        return {"nom": self._nom(chemin), "contenu": contenu, "ref": chemin}
 
-    def enregistrer(self, contenu):
-        if self._chemin is None:
-            return self.enregistrer_sous(contenu)
-        return self._ecrire(self._chemin, contenu)
+    def enregistrer(self, ref, contenu):
+        if not ref:
+            return self.enregistrer_sous(ref, contenu)
+        return self._ecrire(ref, contenu)
 
-    def enregistrer_sous(self, contenu):
+    def enregistrer_sous(self, ref, contenu):
         choix = self._fenetre.create_file_dialog(
-            webview.FileDialog.SAVE, directory=self._dossier_initial(),
-            save_filename=self._nom() if self._chemin else "mon_programme.py",
+            webview.FileDialog.SAVE, directory=self._dossier_initial(ref),
+            save_filename=self._nom(ref) if ref else "mon_programme.py",
             file_types=TYPES_FICHIERS)
         if not choix:
             return None
         chemin = choix[0] if isinstance(choix, (list, tuple)) else choix
         if not chemin.lower().endswith(".py"):
             chemin += ".py"
-        resultat = self._ecrire(chemin, contenu)
+        resultat = self._ecrire(os.path.abspath(chemin), contenu)
         if "erreur" not in resultat:
-            self._chemin = os.path.abspath(chemin)
-            self._memoriser_dossier()
-            self._maj_titre()
-            resultat["nom"] = self._nom()
+            self._memoriser_dossier(resultat["ref"])
         return resultat
 
     def _ecrire(self, chemin, contenu):
@@ -174,19 +167,20 @@ class Api:
         except OSError as exc:
             return {"erreur": "Impossible d'enregistrer « %s » : %s. Essaie un autre dossier."
                               % (os.path.basename(chemin), exc.strerror or exc)}
-        self._modifie = False
-        self._maj_titre()
-        return {"nom": os.path.basename(chemin)}
+        return {"nom": self._nom(chemin), "ref": chemin}
 
     # ------------------------------------------------------------------
     # Exécution
     # ------------------------------------------------------------------
-    def executer(self, contenu):
-        if self._chemin:
-            resultat = self._ecrire(self._chemin, contenu)
+    def executer(self, ref, contenu, nom=None):
+        """Exécute le programme de l'onglet affiché (enregistré d'abord s'il a un fichier).
+
+        nom : nom de l'onglet (utile à la version web seulement)."""
+        if ref:
+            resultat = self._ecrire(ref, contenu)
             if "erreur" in resultat:
                 return resultat
-            chemin = self._chemin
+            chemin = ref
         else:
             # Programme pas encore enregistré : on l'exécute depuis un fichier temporaire.
             dossier = os.path.join(tempfile.gettempdir(), "squamata")
@@ -201,7 +195,7 @@ class Api:
             return {"erreur": "Impossible de lancer le programme : %s" % exc}
         threading.Thread(target=self._transmettre_sortie, args=(self._executeur.evenements,),
                          daemon=True).start()
-        return {"nom": self._nom(), "enregistre": self._chemin is not None}
+        return {"nom": self._nom(ref), "enregistre": bool(ref)}
 
     def envoyer(self, ligne):
         self._executeur.envoyer(ligne)
@@ -236,6 +230,8 @@ class Api:
                 elif genre == "erreur":
                     fichier = valeur.get("fichier")
                     valeur["fichierCourant"] = bool(fichier) and os.path.abspath(fichier) == self._chemin_execute
+                    if fichier and not valeur["fichierCourant"] and os.path.isfile(fichier):
+                        valeur["refFichier"] = os.path.abspath(fichier)
                     if not valeur["fichierCourant"] and fichier:
                         valeur["nomFichier"] = os.path.basename(fichier)
                 elif genre == "fin":
@@ -275,6 +271,31 @@ class Api:
         return False
 
 
+def _cmd_w_pour_les_onglets():
+    """macOS : pywebview ferme la fenêtre avec Cmd+W avant que la page ne voie la touche.
+
+    Avec les onglets, Cmd+W doit fermer l'onglet (comme dans un navigateur) :
+    on laisse donc passer cette touche jusqu'à la page.
+    """
+    try:
+        import AppKit
+        import objc
+        from webview.platforms import cocoa
+    except Exception:  # autre système ou pywebview modifié : on garde le comportement normal
+        return
+    hote = cocoa.BrowserView.WebKitHost
+    ancien = hote.keyDown_
+
+    def keyDown_(self, event):
+        if (event.modifierFlags() & AppKit.NSCommandKeyMask
+                and (event.charactersIgnoringModifiers() or "").lower() == "w"):
+            objc.super(hote, self).keyDown_(event)
+        else:
+            ancien(self, event)
+
+    hote.keyDown_ = objc.selector(keyDown_, selector=b"keyDown:", signature=b"v@:@")
+
+
 def lancer(fichier=None):
     api = Api(fichier)
     reglages = api._reglages
@@ -295,6 +316,8 @@ def lancer(fichier=None):
     # pywebview remplacerait l'icône du Dock par ce PNG sans marge, plus grand que
     # les autres icônes (sous macOS et Windows, l'icône vient de l'application).
     icone = ICONE if sys.platform.startswith("linux") and os.path.exists(ICONE) else None
+    if sys.platform == "darwin":
+        _cmd_w_pour_les_onglets()
     webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), private_mode=True, icon=icone)
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans

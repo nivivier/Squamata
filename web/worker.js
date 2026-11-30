@@ -87,7 +87,7 @@ function lancer(message) {
   dernierEnvoi = Date.now();
   let code = 1;
   try {
-    code = executer(message.source, message.nom, ecrire, lireLigne,
+    code = executer(message.source, message.nom, message.autres || "{}", ecrire, lireLigne,
                     (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info) }); });
   } catch (e) {
     ecrire("\n" + String(e) + "\n");

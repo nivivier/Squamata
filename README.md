@@ -2,7 +2,8 @@
 
 Un éditeur Python **simple**, **léger** et **en français**, pour apprendre à programmer dans l’enseignement secondaire.
 
-- Nouveau / Ouvrir / Enregistrer (un seul fichier à la fois)
+- Plusieurs fichiers ouverts dans des onglets : Nouveau, Ouvrir, Enregistrer, Enregistrer sous
+  (Ctrl/Cmd+W ferme l'onglet, Ctrl+Tab passe à l'onglet suivant)
 - Exécuter (F5) et Arrêter, avec une console où `input()` fonctionne
 - Messages d'erreur expliqués en français, avec la ligne surlignée et un conseil
 - Auto-complétion basique (après 2 lettres, ou Ctrl+Espace)
@@ -62,8 +63,10 @@ L'adresse du dossier ouvre directement Squamata.
 - pas de `turtle` ni de `tkinter` (un message l'explique à l'élève) ;
 - Ouvrir / Enregistrer : vraies fenêtres de fichiers dans Chrome et Edge ; dans Firefox et Safari,
   Ouvrir importe un fichier et Enregistrer le télécharge ;
-- le programme en cours est gardé dans le navigateur : recharger la page ne le perd pas ;
-- certains raccourcis du navigateur ne peuvent pas être remplacés (ex. Ctrl/Cmd+N ouvre une fenêtre).
+- les onglets ouverts sont gardés dans le navigateur : recharger la page ne les perd pas ;
+- certains raccourcis du navigateur ne peuvent pas être remplacés (ex. Ctrl/Cmd+N ouvre une fenêtre,
+  Ctrl/Cmd+W ferme la page : on ferme un onglet de fichier avec sa croix) ;
+- un programme peut importer les autres fichiers ouverts dans des onglets (`import outils`).
 
 
 Il faut Python 3.10 ou plus récent.

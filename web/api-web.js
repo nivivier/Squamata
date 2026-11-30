@@ -5,6 +5,10 @@
  *   - fichiers : fenêtres Ouvrir / Enregistrer du navigateur (ou import / téléchargement) ;
  *   - exécution : Python (Pyodide) dans un worker, voir worker.js ;
  *   - réglages et brouillon : stockés dans le navigateur (localStorage).
+ *
+ * Chaque onglet de l'interface désigne son fichier par une « référence » : ici une
+ * clé (« f1 », « f2 »…) qui renvoie à la poignée du fichier donnée par le navigateur
+ * (Chrome, Edge). Sans poignée (Firefox, Safari), la référence est null.
  */
 "use strict";
 
@@ -18,9 +22,10 @@
 
   const partageOk = typeof SharedArrayBuffer !== "undefined" && self.crossOriginIsolated;
   let reglages = lireReglages();
-  let nom = "sans titre";
-  let poignee = null;          // fichier ouvert (Chrome, Edge) : on peut y réenregistrer
-  let modifie = false;
+  const poignees = new Map();   // référence → fichier (Chrome, Edge) : on peut y réenregistrer
+  let numeroPoignee = 0;
+  let nomExecute = "sans_titre.py";
+  let refsExecutees = {};      // nom du fichier dans Python → référence de l'onglet
 
   /* ---------------- Isolation (indispensable pour input() et Arrêter) ---------------- */
   // Le navigateur n'accepte la mémoire partagée que si la page est « isolée ».
@@ -110,8 +115,11 @@
     } else if (m.type === "erreur") {
       if (!enCours || arrete) return;
       const info = m.info;
-      info.fichierCourant = info.fichier === DOSSIER_ELEVE + nomPourPython();
-      if (!info.fichierCourant && info.fichier) info.nomFichier = info.fichier.split("/").pop();
+      info.fichierCourant = info.fichier === DOSSIER_ELEVE + nomExecute;
+      if (!info.fichierCourant && info.fichier) {
+        info.nomFichier = info.fichier.split("/").pop();
+        if (info.fichier.startsWith(DOSSIER_ELEVE)) info.refFichier = refsExecutees[info.nomFichier];
+      }
       envoyerALInterface([["erreur", info]]);
     } else if (m.type === "sansSaisie") {
       envoyerALInterface([["texte",
@@ -124,17 +132,17 @@
     }
   }
 
-  function nomPourPython() {
-    return /\.py$/i.test(nom) ? nom : "sans_titre.py";
+  function nomPourPython(n) {
+    return /^[^/\\]+\.py$/i.test(n || "") ? n : "sans_titre.py";
   }
 
-  function lancer(source) {
+  function lancer(demande) {
     if (controle) {
       Atomics.store(controle, 0, 0);
       Atomics.store(controle, 2, 0);
       interruption[0] = 0;
     }
-    worker.postMessage({ type: "executer", source, nom: nomPourPython() });
+    worker.postMessage(Object.assign({ type: "executer" }, demande));
   }
 
   /* ---------------- Fichiers ---------------- */
@@ -190,24 +198,44 @@
     }
   }
 
-  // Le travail en cours est gardé dans le navigateur : un rechargement de page ne le perd pas.
+  // Le travail en cours (tous les onglets) est gardé dans le navigateur :
+  // un rechargement de page ne le perd pas.
   function sauverBrouillon() {
-    const lire = window.squamata && window.squamata.contenu;
+    const lire = window.squamata && window.squamata.etatOnglets;
     if (!lire) return;
-    const contenu = lire();
+    const etat = lire();
+    const vide = etat.onglets.length === 1 && !etat.onglets[0].contenu && !etat.onglets[0].aUnFichier;
     try {
-      if (!contenu && nom === "sans titre") localStorage.removeItem(CLE_BROUILLON);
-      else localStorage.setItem(CLE_BROUILLON, JSON.stringify({ nom, contenu, modifie }));
+      if (vide) localStorage.removeItem(CLE_BROUILLON);
+      else localStorage.setItem(CLE_BROUILLON, JSON.stringify(etat));
     } catch (e) { /* stockage plein ou interdit : tant pis */ }
   }
 
   function lireBrouillon() {
     try {
       const b = JSON.parse(localStorage.getItem(CLE_BROUILLON) || "null");
-      return b && typeof b.contenu === "string" ? b : null;
+      if (b && typeof b.contenu === "string") {  // brouillon d'une version sans onglets
+        return { actif: 0, onglets: [{ nom: b.nom || "sans titre", contenu: b.contenu, aUnFichier: false }] };
+      }
+      return b && Array.isArray(b.onglets) ? b : null;
     } catch (e) {
       return null;
     }
+  }
+
+  async function trouverPoignee(p) {
+    for (const [ref, autre] of poignees) {
+      try { if (await autre.isSameEntry(p)) return ref; } catch (e) { /* ignorée */ }
+    }
+    return null;
+  }
+
+  async function memoriserPoignee(p) {
+    const deja = await trouverPoignee(p);
+    if (deja) return deja;
+    const ref = "f" + (++numeroPoignee);
+    poignees.set(ref, p);
+    return ref;
   }
 
   function plateforme() {
@@ -226,96 +254,102 @@
       setInterval(sauverBrouillon, 3000);
       addEventListener("pagehide", sauverBrouillon);
       addEventListener("beforeunload", sauverBrouillon);
+      // Les poignées de fichiers ne survivent pas au rechargement : les onglets
+      // reviennent sans fichier (« Enregistrer » demandera où enregistrer).
       const brouillon = lireBrouillon();
-      if (brouillon) nom = brouillon.nom || "sans titre";
       return Object.assign(infos, {
         reglages,
         plateforme: plateforme(),
-        fichier: brouillon ? { nom, contenu: brouillon.contenu, aUnFichier: false } : null,
+        onglets: brouillon ? brouillon.onglets.map((o) => ({
+          nom: o.nom || "sans titre", contenu: String(o.contenu || ""), ref: null,
+          aUnFichier: !!o.aUnFichier, enregistre: o.enregistre != null ? String(o.enregistre) : null,
+        })) : [],
+        ongletActif: brouillon ? brouillon.actif : 0,
       });
     },
 
-    signaler_modification(m) {
-      modifie = !!m;
-      document.title = nom + (modifie ? " (modifié)" : "") + " — Squamata";
-    },
-
-    nouveau() {
-      nom = "sans titre";
-      poignee = null;
-      modifie = false;
-      localStorage.removeItem(CLE_BROUILLON);
-      document.title = "Squamata";
-      return { nom };
+    signaler_modification(modifie, titre) {
+      if (titre) document.title = titre + " — Squamata";
     },
 
     async ouvrir() {
-      let fichier = null;
+      let fichier = null, ref = null;
       try {
         if (window.showOpenFilePicker) {
           const [p] = await showOpenFilePicker({ types: TYPES, multiple: false });
-          poignee = p;
           fichier = await p.getFile();
+          ref = await memoriserPoignee(p);
         } else {
           fichier = await choisirFichierClassique();
-          poignee = null;
         }
       } catch (e) {
         if (annule(e)) return null;
         return { erreur: "Impossible d'ouvrir le fichier : " + e.message };
       }
       if (!fichier) return null;
-      nom = fichier.name;
-      modifie = false;
-      return { nom, contenu: nettoyer(await fichier.text()) };
+      return { nom: fichier.name, contenu: nettoyer(await fichier.text()), ref };
     },
 
-    async enregistrer(contenu) {
-      if (!poignee) return api.enregistrer_sous(contenu);
+    async enregistrer(ref, contenu) {
+      const p = ref && poignees.get(ref);
+      if (!p) return api.enregistrer_sous(ref, contenu);
       try {
-        await ecrireDans(poignee, contenu);
+        await ecrireDans(p, contenu);
       } catch (e) {
-        return { erreur: "Impossible d'enregistrer « " + nom + " » : " + e.message };
+        return { erreur: "Impossible d'enregistrer « " + p.name + " » : " + e.message };
       }
-      modifie = false;
-      sauverBrouillon();
-      return { nom };
+      setTimeout(sauverBrouillon, 0);
+      return { nom: p.name, ref };
     },
 
-    async enregistrer_sous(contenu) {
-      const propose = nom === "sans titre" ? "mon_programme.py" : avecExtension(nom);
+    async enregistrer_sous(ref, contenu) {
+      const ancien = ref && poignees.get(ref);
+      const nomActuel = window.squamata && window.squamata.etatOnglets
+        ? (window.squamata.etatOnglets().onglets.find((o) => o.ref === ref) || {}).nom : null;
+      const propose = ancien ? ancien.name
+        : nomActuel && nomActuel !== "sans titre" ? avecExtension(nomActuel) : "mon_programme.py";
+      let resultat;
       if (window.showSaveFilePicker) {
         try {
           const p = await showSaveFilePicker({ suggestedName: propose, types: TYPES });
           await ecrireDans(p, contenu);
-          poignee = p;
-          nom = p.name;
+          resultat = { nom: p.name, ref: await memoriserPoignee(p) };
         } catch (e) {
           if (annule(e)) return null;
           return { erreur: "Impossible d'enregistrer : " + e.message };
         }
       } else {
         // Firefox, Safari : le fichier va dans le dossier Téléchargements.
-        nom = propose;
-        telecharger(nom, contenu);
+        telecharger(propose, contenu);
+        resultat = { nom: propose, ref: null };
       }
-      modifie = false;
-      sauverBrouillon();
-      return { nom };
+      setTimeout(sauverBrouillon, 0);
+      return resultat;
     },
 
-    executer(contenu) {
+    executer(ref, contenu, nom) {
+      // Les autres onglets vont aussi sur le disque de Python : le programme peut les importer.
+      nomExecute = nomPourPython(nom);
+      refsExecutees = {};
+      const autres = {};
+      const etat = window.squamata && window.squamata.etatOnglets ? window.squamata.etatOnglets() : { onglets: [] };
+      for (const o of etat.onglets) {
+        if (o.nom === nom || nomPourPython(o.nom) !== o.nom || o.nom === nomExecute) continue;
+        autres[o.nom] = o.contenu;
+        if (o.ref) refsExecutees[o.nom] = o.ref;
+      }
+      const demande = { source: contenu, nom: nomExecute, autres: JSON.stringify(autres) };
       enCours = true;
       arrete = false;
-      if (pret) lancer(contenu);
+      if (pret) lancer(demande);
       else if (erreurChargement) {
         setTimeout(() => { envoyerALInterface([["texte", messageEchec()]]); finir(1); }, 0);
       } else {
-        enAttente = contenu;
+        enAttente = demande;
         setTimeout(() => { if (enAttente !== null) texteEtat("Chargement de Python…"); }, 0);
       }
       sauverBrouillon();
-      return { nom, enregistre: false };
+      return { nom: nom || "sans titre", enregistre: false };
     },
 
     envoyer(ligne) {

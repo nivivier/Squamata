@@ -91,10 +91,21 @@ def _explication(exc, chemin):
     return info
 
 
-def executer(source, nom, js_ecrire, js_lire_ligne, js_signaler):
-    """Exécute le programme de l'élève et renvoie le code de sortie (0 si tout va bien)."""
+def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
+    """Exécute le programme de l'élève et renvoie le code de sortie (0 si tout va bien).
+
+    autres : les autres onglets ouverts ({nom: contenu}, en JSON) ; ils sont écrits
+    à côté du programme, qui peut donc les importer (import outils).
+    """
     dossier = "/home/pyodide/eleve"
     os.makedirs(dossier, exist_ok=True)
+    for ancien in os.listdir(dossier):  # fichiers d'onglets fermés depuis
+        if ancien.endswith(".py"):
+            os.remove(os.path.join(dossier, ancien))
+    for nom_autre, contenu in json.loads(autres).items():
+        if os.path.basename(nom_autre) == nom_autre and nom_autre.endswith(".py"):
+            with open(os.path.join(dossier, nom_autre), "w", encoding="utf-8") as f:
+                f.write(contenu)
     chemin = os.path.join(dossier, nom or "sans_titre.py")
     # Le fichier est écrit sur le disque virtuel : les explications d'erreur
     # y relisent les lignes de code (module linecache).

@@ -18,7 +18,6 @@ let api = null;          // pont vers Python (pywebview.api)
 let infos = null;        // informations données par Python au démarrage
 let reglages = {};
 let vue = null;          // l'éditeur CodeMirror
-let docEnregistre = null;
 let enCours = false;
 let saisie = null;       // champ de saisie pour input()
 let dialogueOuvert = null;
@@ -33,6 +32,8 @@ const ICONES = {
   nouveau: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
   ouvrir: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
   enregistrer: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  "enregistrer-sous": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 11v7"/><path d="m9 15 3 3 3-3"/>',
+  fermer: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   executer: { plein: true, d: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/>' },
   arreter: { plein: true, d: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>' },
   effacer: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
@@ -72,7 +73,8 @@ let minuteurBulle = null;
 
 function texteRaccourci(r) {
   if (!r) return "";
-  if (r.startsWith("F")) return r;
+  if (/^F\d/.test(r)) return r;
+  if (r.startsWith("Maj+")) return MAC() ? "⇧⌘" + r.slice(4) : "Ctrl+Maj+" + r.slice(4);
   return MAC() ? "⌘" + r : "Ctrl+" + r;
 }
 
@@ -197,7 +199,8 @@ const themeEditeur = EditorView.theme({
   ".cm-gutters": { backgroundColor: "var(--code-fond)", color: "var(--code-gouttiere)", border: "none", paddingLeft: "8px" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 6px", minWidth: "32px" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--texte)" },
-  ".cm-matchingBracket": { backgroundColor: "var(--accent-doux)", outline: "1px solid var(--accent)", borderRadius: "2px" },
+  // Pas de cadre autour de la parenthèse : ses bords se mêlaient au curseur placé juste à côté.
+  ".cm-matchingBracket": { backgroundColor: "var(--accent-doux)", boxShadow: "inset 0 -2px 0 var(--accent)", borderRadius: "2px 2px 0 0" },
   ".cm-selectionMatch": { backgroundColor: "var(--accent-doux)" },
   ".cm-placeholder": { color: "var(--texte-discret)", fontStyle: "italic" },
   ".cm-specialChar": { color: "var(--danger)" },
@@ -351,36 +354,133 @@ function creerEditeur() {
         EditorView.updateListener.of((maj) => {
           if (maj.docChanged) {
             majModification();
-            if (erreurAffichee) effacerErreurEditeur();
+            if (actif.erreur) effacerErreurEditeur();
           }
           if (maj.selectionSet || maj.docChanged) majPosition();
         }),
         themeEditeur,
   ];
-  vue = new EditorView({ parent: $("#zone-editeur"), state: EditorState.create({ doc: "", extensions: extensionsEditeur }) });
-  docEnregistre = vue.state.doc;
+  vue = new EditorView({ parent: $("#editeur"), state: EditorState.create({ doc: "", extensions: extensionsEditeur }) });
 }
 
-function contenu() { return vue.state.doc.toString(); }
+/* ------------------------------------------------------------------ *
+ * Onglets : un onglet par fichier ouvert                              *
+ * ------------------------------------------------------------------ */
+/* Une seule zone d'édition, mais chaque onglet garde son propre état
+ * (texte, historique d'annulation, sélection, erreur affichée).
+ * ref : ce qui désigne son fichier pour Python (le chemin), null s'il n'a jamais été enregistré. */
+let onglets = [];
+let actif = null;           // onglet affiché
+let ongletExecute = null;   // onglet dont le programme tourne (ou a tourné en dernier)
+let numeroOnglet = 0;
 
-function definirContenu(texte) {
-  // Nouvel état complet : « Annuler » ne doit pas revenir au fichier précédent.
-  vue.setState(EditorState.create({ doc: texte, extensions: extensionsEditeur }));
-  erreurAffichee = false;
-  docEnregistre = vue.state.doc;
-  majModification();
-  majPosition();
+function creerOnglet({ nom = "sans titre", contenu = "", ref = null, aUnFichier = !!ref } = {}) {
+  const etat = EditorState.create({ doc: contenu, extensions: extensionsEditeur });
+  const o = { id: ++numeroOnglet, nom, ref, aUnFichier, etat, docEnregistre: etat.doc, erreur: false, defilement: 0 };
+  onglets.push(o);
+  return o;
 }
 
-function estModifie() { return !vue.state.doc.eq(docEnregistre); }
+/** L'état d'éditeur à jour d'un onglet (celui de la zone d'édition pour l'onglet affiché). */
+function etatDe(o) { return o === actif ? vue.state : o.etat; }
+
+function contenu(o = actif) { return etatDe(o).doc.toString(); }
+
+function estModifie(o = actif) { return !etatDe(o).doc.eq(o.docEnregistre); }
+
+/** Onglet « sans titre » encore vide : un fichier ouvert peut prendre sa place. */
+function estVierge(o) { return !o.ref && !o.aUnFichier && etatDe(o).doc.length === 0; }
+
+function activerOnglet(o) {
+  if (o !== actif) {
+    if (actif) {
+      actif.etat = vue.state;
+      actif.defilement = vue.scrollDOM.scrollTop;
+    }
+    actif = o;
+    vue.setState(o.etat);
+    vue.scrollDOM.scrollTop = o.defilement;
+    clearTimeout(minuteurEnregistre);
+    minuteurEnregistre = null;
+    majOnglets();
+    majModification();
+    majPosition();
+  }
+  if (!dialogueOuvert) vue.focus();
+}
+
+function changerOnglet(sens) {
+  const i = onglets.indexOf(actif);
+  activerOnglet(onglets[(i + sens + onglets.length) % onglets.length]);
+}
+
+async function fermerOnglet(o = actif) {
+  if (estModifie(o)) {
+    activerOnglet(o);
+    if (!(await confirmerAbandon(o))) return false;
+  }
+  const i = onglets.indexOf(o);
+  if (i < 0) return true;
+  onglets.splice(i, 1);
+  if (ongletExecute === o) ongletExecute = null;
+  if (!onglets.length) creerOnglet();
+  if (o === actif) {
+    actif = null;
+    activerOnglet(onglets[Math.min(i, onglets.length - 1)]);
+  } else {
+    majOnglets();
+    majModification();
+  }
+  return true;
+}
+
+function majOnglets() {
+  const barre = $("#onglets");
+  barre.textContent = "";
+  for (const o of onglets) {
+    const el = document.createElement("div");
+    el.className = "onglet" + (o === actif ? " actif" : "") + (estModifie(o) ? " modifie" : "")
+      + (o.erreur ? " avec-erreur" : "");
+    el.setAttribute("role", "tab");
+    el.setAttribute("aria-selected", o === actif);
+    el.dataset.aide = o.erreur ? o.nom + " : contient une erreur" : o.nom;
+    const nom = document.createElement("span");
+    nom.className = "nom-onglet";
+    nom.textContent = o.nom;
+    const fermer = document.createElement("button");
+    fermer.className = "fermer-onglet";
+    fermer.tabIndex = -1;
+    fermer.setAttribute("aria-label", `Fermer « ${o.nom} »`);
+    fermer.dataset.aide = "Fermer l'onglet";
+    fermer.dataset.raccourci = "W";
+    fermer.innerHTML = icone("fermer");
+    el.append(nom, fermer);
+    el.addEventListener("mousedown", (e) => {
+      if (e.button === 0 && !e.target.closest(".fermer-onglet")) { e.preventDefault(); activerOnglet(o); }
+    });
+    el.addEventListener("auxclick", (e) => { if (e.button === 1) fermerOnglet(o); }); // clic molette
+    fermer.onclick = () => fermerOnglet(o);
+    barre.appendChild(el);
+  }
+  const plus = document.createElement("button");
+  plus.className = "nouvel-onglet";
+  plus.tabIndex = -1;
+  plus.setAttribute("aria-label", "Nouveau fichier");
+  plus.dataset.aide = "Nouveau fichier";
+  plus.dataset.raccourci = "N";
+  plus.innerHTML = icone("plus");
+  plus.onclick = nouveau;
+  barre.appendChild(plus);
+  const elActif = $(".onglet.actif", barre);
+  if (elActif) elActif.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 /* État du fichier affiché à côté de son nom :
  *   « Pas encore enregistré » : fichier jamais enregistré qui contient du code ;
  *   « Modifié »               : changements depuis le dernier enregistrement ;
  *   « ✓ Enregistré »          : confirmation pendant 2 secondes après un enregistrement. */
-let aUnFichier = false;       // le code a-t-il déjà été enregistré dans un fichier ?
-let modifPrecedente = false;
 let minuteurEnregistre = null;
+let signalPrecedent = "";
 
 function majModification() {
   const modifie = estModifie();
@@ -389,18 +489,25 @@ function majModification() {
     clearTimeout(minuteurEnregistre);
     minuteurEnregistre = null;
     etiquette.className = "etiquette-fichier";
-    etiquette.textContent = aUnFichier ? "Modifié" : "Pas encore enregistré";
-    etiquette.title = aUnFichier
+    etiquette.textContent = actif.aUnFichier ? "Modifié" : "Pas encore enregistré";
+    etiquette.title = actif.aUnFichier
       ? "Tes dernières modifications ne sont pas enregistrées."
       : "Ce programme n'est enregistré dans aucun fichier.";
     etiquette.hidden = false;
   } else if (!minuteurEnregistre) {
     etiquette.hidden = true;
   }
+  $("#nom-fichier").textContent = actif.nom;
   $("#btn-enregistrer").classList.toggle("a-enregistrer", modifie);
-  if (modifie !== modifPrecedente) {
-    modifPrecedente = modifie;
-    api.signaler_modification(modifie);
+  const el = $("#onglets .onglet.actif");
+  if (el) el.classList.toggle("modifie", modifie);
+  // Python a besoin de savoir s'il faut poser une question à la fermeture de la fenêtre.
+  const quelconque = onglets.some((o) => estModifie(o));
+  const titre = actif.nom + (modifie ? " (modifié)" : "");
+  const signal = quelconque + "|" + titre;
+  if (signal !== signalPrecedent) {
+    signalPrecedent = signal;
+    api.signaler_modification(quelconque, titre);
   }
 }
 
@@ -417,10 +524,12 @@ function confirmerEnregistrement() {
   }, 2000);
 }
 
-function marquerEnregistre(nom) {
-  aUnFichier = true;
-  docEnregistre = vue.state.doc;
-  if (nom) $("#nom-fichier").textContent = nom;
+function marquerEnregistre(o, r) {
+  o.aUnFichier = true;
+  if (r.nom) o.nom = r.nom;
+  if (r.ref !== undefined) o.ref = r.ref;
+  o.docEnregistre = etatDe(o).doc;
+  majOnglets();
   majModification();
 }
 
@@ -430,21 +539,34 @@ function majPosition() {
   $("#position").textContent = `Ligne ${ligne.number}, colonne ${pos - ligne.from + 1}`;
 }
 
-let erreurAffichee = false;
-function afficherErreurEditeur(info) {
-  const n = Math.min(Math.max(1, info.ligne), vue.state.doc.lines);
-  const ligne = vue.state.doc.line(n);
+/** Souligne la ligne de l'erreur dans l'onglet concerné (affiché ou non). */
+function afficherErreurEditeur(info, o = actif) {
+  const etat = etatDe(o);
+  const n = Math.min(Math.max(1, info.ligne), etat.doc.lines);
+  const ligne = etat.doc.line(n);
   const debut = ligne.from + (ligne.text.length - ligne.text.trimStart().length);
   const message = info.explication + (info.conseil ? "\n\n" + info.conseil : "");
-  vue.dispatch(setDiagnostics(vue.state, [{ from: debut, to: Math.max(debut, ligne.to), severity: "error", message }]));
-  vue.dispatch({ effects: [marquerErreur.of(n), EditorView.scrollIntoView(ligne.from, { y: "center" })] });
-  erreurAffichee = true;
+  const diagnostics = setDiagnostics(etat, [{ from: debut, to: Math.max(debut, ligne.to), severity: "error", message }]);
+  if (o === actif) {
+    vue.dispatch(diagnostics);
+    vue.dispatch({ effects: [marquerErreur.of(n), EditorView.scrollIntoView(ligne.from, { y: "center" })] });
+  } else {
+    o.etat = etat.update(diagnostics).state.update({ effects: marquerErreur.of(n) }).state;
+  }
+  o.erreur = true;
+  majOnglets();
 }
 
-function effacerErreurEditeur() {
-  erreurAffichee = false;
-  vue.dispatch(setDiagnostics(vue.state, []));
-  vue.dispatch({ effects: marquerErreur.of(null) });
+function effacerErreurEditeur(o = actif) {
+  if (!o.erreur) return;
+  o.erreur = false;
+  if (o === actif) {
+    vue.dispatch(setDiagnostics(vue.state, []));
+    vue.dispatch({ effects: marquerErreur.of(null) });
+  } else {
+    o.etat = o.etat.update(setDiagnostics(o.etat, [])).state.update({ effects: marquerErreur.of(null) }).state;
+  }
+  majOnglets();
 }
 
 function allerALigne(n) {
@@ -537,12 +659,17 @@ function carteErreur(info) {
   titre.textContent = info.categorie || "Erreur";
   entete.appendChild(titre);
   if (info.ligne) {
-    if (info.fichierCourant) {
+    const cible = info.onglet;
+    if (cible) {
       const lien = document.createElement("button");
       lien.className = "lien-ligne";
-      lien.textContent = "ligne " + info.ligne;
+      lien.textContent = "ligne " + info.ligne + (info.fichierCourant ? "" : ` du fichier « ${cible.nom} »`);
       lien.title = "Aller à cette ligne";
-      lien.onclick = () => allerALigne(info.ligne);
+      lien.onclick = () => {
+        if (!onglets.includes(cible)) return notifier("Ce fichier n'est plus ouvert.", "erreur");
+        activerOnglet(cible);
+        allerALigne(info.ligne);
+      };
       entete.appendChild(lien);
     } else {
       const s = document.createElement("span");
@@ -629,7 +756,7 @@ function placerCurseur(champ, curseur) {
   mesureTexte.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const debut = champ.selectionStart ?? champ.value.length;
   const x = mesureTexte.measureText(champ.value.slice(0, debut)).width - champ.scrollLeft;
-  curseur.style.transform = `translateX(${Math.max(0, Math.min(x, champ.clientWidth - 3))}px)`;
+  curseur.style.transform = `translateX(${Math.max(0, Math.min(x, champ.clientWidth - 4))}px)`;
   curseur.classList.toggle("cache", champ.selectionStart !== champ.selectionEnd);
   curseur.classList.toggle("actif", document.activeElement === champ);
   // Relance le clignotement : le curseur reste allumé pendant qu'on tape.
@@ -663,48 +790,56 @@ function definirEtat(genre, texte) {
 /* ------------------------------------------------------------------ *
  * Actions                                                             *
  * ------------------------------------------------------------------ */
-async function confirmerAbandon() {
-  if (!estModifie()) return true;
-  const nom = $("#nom-fichier").textContent;
+async function confirmerAbandon(o = actif) {
+  if (!estModifie(o)) return true;
   const choix = await demander(
     "Enregistrer les modifications ?",
-    `Le fichier « ${nom} » contient des modifications qui ne sont pas enregistrées.`,
+    `Le fichier « ${o.nom} » contient des modifications qui ne sont pas enregistrées.`,
     [
       { cle: null, texte: "Annuler", style: "lien" },
       { cle: "abandonner", texte: "Ne pas enregistrer" },
       { cle: "enregistrer", texte: "Enregistrer", style: "principal" },
     ],
   );
-  if (choix === "enregistrer") return await enregistrer();
+  if (choix === "enregistrer") return await enregistrer(false, o);
   return choix === "abandonner";
 }
 
-async function nouveau() {
-  if (!(await confirmerAbandon())) return;
-  const r = await api.nouveau();
-  aUnFichier = false;
-  $("#nom-fichier").textContent = r.nom;
-  definirContenu("");
-  vue.focus();
+function nouveau() {
+  activerOnglet(creerOnglet());
 }
 
 async function ouvrir() {
-  if (!(await confirmerAbandon())) return;
-  const r = await api.ouvrir();
+  const r = await api.ouvrir(actif.ref);
   if (!r) return;
   if (r.erreur) return notifier(r.erreur, "erreur");
-  aUnFichier = true;
-  $("#nom-fichier").textContent = r.nom;
-  definirContenu(r.contenu);
-  vue.focus();
+  // Déjà ouvert : on y va simplement.
+  const deja = onglets.find((o) => o.ref != null && o.ref === r.ref);
+  if (deja) return activerOnglet(deja);
+  const remplace = estVierge(actif) ? actif : null;
+  const o = creerOnglet({ nom: r.nom, contenu: r.contenu, ref: r.ref });
+  if (remplace) {
+    onglets.splice(onglets.indexOf(o), 1);
+    onglets.splice(onglets.indexOf(remplace), 1, o);
+    actif = null;
+  }
+  activerOnglet(o);
 }
 
-async function enregistrer(sous = false) {
-  const r = sous ? await api.enregistrer_sous(contenu()) : await api.enregistrer(contenu());
+async function enregistrer(sous = false, o = actif) {
+  const texte = contenu(o);
+  const r = sous ? await api.enregistrer_sous(o.ref, texte) : await api.enregistrer(o.ref, texte);
   if (!r) return false;
   if (r.erreur) { notifier(r.erreur, "erreur"); return false; }
-  marquerEnregistre(r.nom);
-  confirmerEnregistrement();
+  // « Enregistrer sous » par-dessus un fichier ouvert dans un autre onglet :
+  // cet autre onglet n'est plus à jour.
+  const autre = onglets.find((x) => x !== o && x.ref != null && x.ref === r.ref);
+  if (autre) {
+    if (!estModifie(autre)) { onglets.splice(onglets.indexOf(autre), 1); if (ongletExecute === autre) ongletExecute = null; }
+    else { autre.ref = null; autre.aUnFichier = false; }
+  }
+  marquerEnregistre(o, r);
+  if (o === actif) confirmerEnregistrement();
   return true;
 }
 
@@ -712,11 +847,13 @@ async function executer() {
   if (dialogueOuvert) return;
   if (enCours) await arreter();
   if (vue.state.doc.length === 0) return notifier("Le programme est vide : écris d'abord du code.", "erreur");
-  effacerErreurEditeur();
+  for (const o of onglets) effacerErreurEditeur(o);
   viderConsole();
-  const r = await api.executer(contenu());
+  const o = actif;
+  const r = await api.executer(o.ref, contenu(o), o.nom);
   if (r.erreur) return notifier(r.erreur, "erreur");
-  if (r.enregistre) marquerEnregistre(r.nom);
+  if (r.enregistre) marquerEnregistre(o, { nom: r.nom });
+  ongletExecute = o;
   enCours = true;
   $("#btn-executer").hidden = true;
   $("#btn-arreter").hidden = false;
@@ -752,8 +889,15 @@ function recevoir(evenements) {
   for (const [genre, valeur] of evenements) {
     if (genre === "texte") ecrireTexte(valeur);
     else if (genre === "erreur") {
+      // L'onglet où se trouve l'erreur : le programme exécuté, ou un autre fichier ouvert (module importé).
+      // (version web après un rechargement : onglets sans référence, reconnus par leur nom)
+      const sansRef = onglets.filter((o) => o.ref == null && o.nom === valeur.nomFichier);
+      const cible = valeur.fichierCourant ? ongletExecute
+        : onglets.find((o) => o.ref != null && o.ref === valeur.refFichier)
+          || (sansRef.length === 1 ? sansRef[0] : null);
+      valeur.onglet = cible && onglets.includes(cible) && valeur.ligne ? cible : null;
       carteErreur(valeur);
-      if (valeur.fichierCourant && valeur.ligne) afficherErreurEditeur(valeur);
+      if (valeur.onglet) afficherErreurEditeur(valeur, valeur.onglet);
     } else if (genre === "fin") finExecution(valeur);
   }
   return true;
@@ -761,7 +905,12 @@ function recevoir(evenements) {
 
 /* Appelée par Python quand on ferme la fenêtre avec des modifications non enregistrées. */
 async function demanderFermeture() {
-  if (await confirmerAbandon()) api.quitter();
+  if (dialogueOuvert) return;
+  for (const o of onglets.filter((x) => estModifie(x))) {
+    activerOnglet(o);
+    if (!(await confirmerAbandon(o))) return;
+  }
+  api.quitter();
 }
 
 /* ------------------------------------------------------------------ *
@@ -877,10 +1026,13 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "F5" && e.shiftKey) action = arreter;
   else if (e.key === "F5" || (mod && e.key === "Enter")) action = executer;
   else if (mod && (k === "." || e.key === "F2")) action = arreter;
+  else if (e.ctrlKey && e.key === "Tab") action = () => changerOnglet(e.shiftKey ? -1 : 1);
+  else if (mod && e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft"))
+    action = () => changerOnglet(e.key === "ArrowRight" ? 1 : -1);
   else if (mod && !e.altKey && toucheZoom(e)) action = () => changerTaille(toucheZoom(e));
   else if (mod && !e.altKey) {
     action = {
-      n: nouveau, o: ouvrir, s: () => enregistrer(e.shiftKey),
+      n: nouveau, o: ouvrir, s: () => enregistrer(e.shiftKey), w: () => fermerOnglet(), t: nouveau,
       "0": () => { if (!e.shiftKey) changerTaille(null); }, r: () => {}, p: () => {},
     }[k] || null;
   }
@@ -895,6 +1047,7 @@ document.addEventListener("keydown", (e) => {
 $("#btn-nouveau").onclick = nouveau;
 $("#btn-ouvrir").onclick = ouvrir;
 $("#btn-enregistrer").onclick = () => enregistrer();
+$("#btn-enregistrer-sous").onclick = () => enregistrer(true);
 $("#btn-executer").onclick = executer;
 $("#btn-arreter").onclick = arreter;
 document.addEventListener("contextmenu", (e) => {
@@ -913,18 +1066,33 @@ async function demarrer() {
   placerIcones();
   appliquerReglages();
   creerEditeur();
+  // Fichiers à ouvrir : celui donné au lancement, ou les onglets gardés par la version web.
+  let initiaux = infos.onglets || [];
   if (infos.fichier && infos.fichier.erreur) notifier(infos.fichier.erreur, "erreur");
-  else if (infos.fichier) {
-    aUnFichier = infos.fichier.aUnFichier !== false; // false : brouillon de la version web
-    $("#nom-fichier").textContent = infos.fichier.nom;
-    definirContenu(infos.fichier.contenu);
+  else if (infos.fichier) initiaux = [infos.fichier];
+  for (const f of initiaux) {
+    const o = creerOnglet({ nom: f.nom, contenu: f.contenu, ref: f.ref ?? null, aUnFichier: f.aUnFichier ?? f.ref != null });
+    // Brouillon de la version web : modifications pas encore enregistrées dans le fichier.
+    if (f.enregistre != null) o.docEnregistre = EditorState.create({ doc: f.enregistre }).doc;
   }
+  if (!onglets.length) creerOnglet();
+  activerOnglet(onglets[Math.min(Math.max(0, infos.ongletActif || 0), onglets.length - 1)]);
   document.body.classList.add("pret");
   vue.focus();
 }
 
-// contenu : utilisé par la version web pour garder un brouillon dans le navigateur.
-window.squamata = { recevoir, demanderFermeture, contenu };
+/* Pour la version web : état des onglets, gardé comme brouillon dans le navigateur. */
+function etatOnglets() {
+  return {
+    actif: onglets.indexOf(actif),
+    onglets: onglets.map((o) => ({
+      nom: o.nom, ref: o.ref, aUnFichier: o.aUnFichier, contenu: contenu(o),
+      enregistre: estModifie(o) ? o.docEnregistre.toString() : null,
+    })),
+  };
+}
+
+window.squamata = { recevoir, demanderFermeture, etatOnglets };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });

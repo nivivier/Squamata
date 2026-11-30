@@ -273,7 +273,89 @@ body:not(.pret) { visibility: hidden; }
 #espace-travail { flex: 1; display: flex; min-height: 0; }
 #espace-travail.console-bas { flex-direction: column; }
 #espace-travail.console-droite { flex-direction: row; }
-#zone-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; background: var(--code-fond); }
+#zone-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--code-fond); }
+#editeur { flex: 1 1 0; min-height: 0; display: flex; }
+
+/* Onglets des fichiers ouverts */
+#onglets {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 36px; /* même hauteur que l'en-tête de la console, quand elle est à droite */
+  padding: 0 6px;
+  background: var(--fond-barre);
+  /* Trait du bas dessiné en ombre intérieure : l'onglet actif le recouvre et se fond dans
+     l'éditeur (une vraie bordure serait coupée par le défilement horizontal). */
+  box-shadow: inset 0 -1px 0 var(--bordure);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+#onglets::-webkit-scrollbar { display: none; }
+.onglet {
+  position: relative;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 70px;
+  max-width: 200px;
+  height: 31px;
+  padding: 0 4px 0 11px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 7px 7px 0 0;
+  font-size: 12.5px;
+  color: var(--texte-doux);
+  cursor: default;
+  user-select: none;
+}
+.onglet:hover { color: var(--texte); background: var(--survol, rgba(127, 127, 127, 0.08)); }
+.onglet.actif {
+  color: var(--texte);
+  font-weight: 600;
+  background: var(--code-fond);
+  border-color: var(--bordure);
+}
+.onglet.actif::before {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px; top: -1px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+}
+.nom-onglet { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onglet.avec-erreur .nom-onglet { color: var(--danger); }
+.fermer-onglet, .nouvel-onglet {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.fermer-onglet .icone { width: 12px; height: 12px; }
+.fermer-onglet { opacity: 0; }
+.onglet:hover .fermer-onglet, .onglet.actif .fermer-onglet { opacity: 0.75; }
+.fermer-onglet:hover { opacity: 1; background: rgba(127, 127, 127, 0.18); }
+/* Modifié : un point à la place de la croix (la croix revient au survol). */
+.onglet.modifie .fermer-onglet { opacity: 1; }
+.onglet.modifie .fermer-onglet .icone { display: none; }
+.onglet.modifie .fermer-onglet::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--attention);
+}
+.onglet.modifie .fermer-onglet:hover .icone { display: block; }
+.onglet.modifie .fermer-onglet:hover::after { display: none; }
+.nouvel-onglet { align-self: center; margin-left: 3px; color: var(--texte-doux); }
+.nouvel-onglet .icone { width: 15px; height: 15px; }
+.nouvel-onglet:hover { color: var(--texte); background: rgba(127, 127, 127, 0.14); }
 #zone-console {
   flex: 0 0 var(--part-console, 35%);
   min-width: 0;
@@ -415,6 +497,7 @@ button { font: inherit; color: inherit; }
 .bouton.lien:hover { background: var(--fond-survol); color: var(--texte); }
 .bouton svg.icone { width: 15px; height: 15px; }
 #btn-executer { margin-right: 4px; }
+.touche-bouton { font-size: 11px; font-weight: 500; opacity: 0.75; margin-left: -2px; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 kbd {
@@ -552,7 +635,7 @@ kbd {
   position: absolute;
   left: 0;
   top: 50%;
-  width: 3px;
+  width: 4px;
   height: 1.25em;
   margin-top: -0.625em;
   border-radius: 1.5px;
