@@ -9,6 +9,10 @@ on:
   push:
     tags: ["v*"]
 
+# Nécessaire pour créer la « Release » et y déposer les archives.
+permissions:
+  contents: write
+
 jobs:
   construire:
     strategy:
@@ -38,8 +42,9 @@ jobs:
       - name: Dépendances Python
         run: |
           python -m pip install -r requirements.txt pyinstaller
-          python -m pip install pygobject
-        # pygobject n'est utile que sous Linux (pywebview y utilise GTK + WebKit)
+          python -m pip install "pygobject<3.51"
+        # pygobject n'est utile que sous Linux (pywebview y utilise GTK + WebKit).
+        # À partir de 3.51, il demande girepository-2.0, absent d'Ubuntu 22.04.
         if: runner.os == 'Linux'
 
       - name: Dépendances Python

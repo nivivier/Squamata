@@ -18,7 +18,16 @@ L'éditeur de code est [CodeMirror 6](https://codemirror.net/). Elle s'adapte à
 
 ## Utiliser Squamata (élèves)
 
-Télécharger l'archive correspondant à son système (onglet *Releases*), la décompresser, puis :
+Télécharger la dernière version pour son système :
+
+| Système | Téléchargement |
+|---|---|
+| Windows 10 / 11 | [Squamata-windows.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-windows.zip) |
+| macOS | [Squamata-macos.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-macos.zip) |
+| Linux | [Squamata-linux.tar.gz](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-linux.tar.gz) |
+
+Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/Squamata/releases).
+Décompresser l'archive, puis :
 
 - **Windows** (10 ou 11, avec WebView2, déjà présent sur ces versions) : ouvrir le dossier `Squamata` et lancer `Squamata.exe`.
   Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur *Informations complémentaires* puis *Exécuter quand même*.
