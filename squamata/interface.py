@@ -20,7 +20,7 @@ import threading
 
 import webview
 
-from squamata import NOM, VERSION, parametres
+from squamata import NOM, VERSION, clic_droit, parametres
 from squamata.executeur import Executeur
 
 DOSSIER_UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
@@ -318,6 +318,7 @@ def lancer(fichier=None):
     icone = ICONE if sys.platform.startswith("linux") and os.path.exists(ICONE) else None
     if sys.platform == "darwin":
         _cmd_w_pour_les_onglets()
+    clic_droit.activer()
     webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), private_mode=True, icon=icone)
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans

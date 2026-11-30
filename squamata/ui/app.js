@@ -225,6 +225,8 @@ const themeEditeur = EditorView.theme({
   ".cm-panels-bottom": { borderTop: "1px solid var(--bordure)" },
   ".cm-panel.cm-search": { fontFamily: "var(--police-ui)", padding: "8px 12px" },
   ".cm-panel.cm-search input, .cm-panel.cm-search button": { fontFamily: "var(--police-ui)", borderRadius: "var(--rayon-petit)" },
+  // Recherche simplifiée : pas d'options « casse », « expression régulière », « mot entier ».
+  ".cm-panel.cm-search label": { display: "none" },
   ".cm-textfield": { backgroundColor: "var(--fond-champ)", border: "1px solid var(--bordure-forte)", color: "var(--texte)" },
   ".cm-button": { backgroundImage: "none", backgroundColor: "var(--fond-champ)", border: "1px solid var(--bordure-forte)", color: "var(--texte)" },
   ".cm-searchMatch": { backgroundColor: "rgba(250, 200, 0, 0.3)" },

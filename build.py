@@ -56,6 +56,25 @@ def options_modules_standards():
     return options
 
 
+def franciser_mac(app):
+    """macOS : l'application se déclare en français.
+
+    Sans cela, macOS affiche en anglais ce qui vient du système : menu du clic
+    droit (Cut, Copy, Paste), fenêtres Ouvrir et Enregistrer…
+    """
+    import plistlib
+
+    chemin = os.path.join(app, "Contents", "Info.plist")
+    with open(chemin, "rb") as f:
+        infos = plistlib.load(f)
+    infos["CFBundleDevelopmentRegion"] = "fr"
+    infos["CFBundleLocalizations"] = ["fr"]
+    with open(chemin, "wb") as f:
+        plistlib.dump(infos, f)
+    # Info.plist a changé : il faut signer à nouveau (signature locale, comme PyInstaller).
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
+
+
 def main():
     commande = [
         sys.executable, "-m", "PyInstaller", "main.py",
@@ -77,6 +96,8 @@ def main():
         commande += ["--collect-all", nom]
     print("Construction de Squamata…")
     subprocess.run(commande, check=True)
+    if sys.platform == "darwin":
+        franciser_mac(os.path.join("dist", "Squamata.app"))
     print("Terminé : voir le dossier dist/")
 
 
