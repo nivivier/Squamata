@@ -1,6 +1,6 @@
 # Squamata
 
-Un éditeur Python **simple**, **léger** et **en français**, pour apprendre à programmer au lycée.
+Un éditeur Python **simple**, **léger** et **en français**, pour apprendre à programmer dans l’enseignement secondaire.
 
 - Nouveau / Ouvrir / Enregistrer (un seul fichier à la fois)
 - Exécuter (F5) et Arrêter, avec une console où `input()` fonctionne
