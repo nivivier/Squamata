@@ -610,6 +610,12 @@ function ecrireTexte(texte, classe) {
     caracteresConsole -= (sortie.firstChild.textContent || "").length;
     sortie.removeChild(sortie.firstChild);
   }
+  // Un flot continu (print dans une boucle) reste dans un seul bloc : on en coupe le début.
+  if (caracteresConsole > MAX_CARACTERES_CONSOLE && sortie.firstChild === blocTexte) {
+    const garde = blocTexte.textContent.slice(-Math.floor(MAX_CARACTERES_CONSOLE * 0.8));
+    blocTexte.textContent = garde;
+    caracteresConsole = garde.length;
+  }
   if (enBas) defilerEnBas();
 }
 

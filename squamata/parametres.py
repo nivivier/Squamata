@@ -10,6 +10,8 @@ import json
 import os
 import sys
 
+from squamata import fichiers
+
 TAILLE_MIN = 8
 TAILLE_MAX = 40
 
@@ -63,11 +65,7 @@ def charger():
 def enregistrer(reglages):
     try:
         os.makedirs(dossier_config(), exist_ok=True)
-        # Écrit à côté puis remplace : une coupure en pleine écriture ne laisse
-        # jamais un fichier de réglages à moitié écrit.
-        provisoire = chemin_fichier() + ".tmp"
-        with open(provisoire, "w", encoding="utf-8") as f:
-            json.dump(reglages, f, ensure_ascii=False, indent=2)
-        os.replace(provisoire, chemin_fichier())
+        # Écriture sûre (fichier provisoire au nom unique, puis remplacement).
+        fichiers.ecrire(chemin_fichier(), json.dumps(reglages, ensure_ascii=False, indent=2))
     except OSError:
         pass  # ne pas empêcher l'élève de travailler si le disque refuse

@@ -50,7 +50,8 @@ ERREUR = {
     "original": 'TypeError: can only concatenate str (not "int") to str',
 }
 
-FAUSSE_API = """<script>
+# Servie comme fichier (/fausse-api.js) : la page interdit les scripts écrits dans le HTML.
+FAUSSE_API = """
 const INFOS = %s, ERREUR = %s;
 window.pywebview = { api: new Proxy({}, { get: (_, nom) => async (...args) => {
   console.log("api." + nom, args);
@@ -78,7 +79,6 @@ window.pywebview = { api: new Proxy({}, { get: (_, nom) => async (...args) => {
   if (nom === "changer_reglages") return INFOS.reglages;
   return null;
 }})};
-</script>
 """
 
 
@@ -91,15 +91,18 @@ class Gestionnaire(http.server.SimpleHTTPRequestHandler):
             with open(os.path.join(DOSSIER_UI, "index.html"), encoding="utf-8") as f:
                 page = f.read()
             page = page.replace('<script src="app.js"></script>',
-                                FAUSSE_API % (json.dumps(INFOS), json.dumps(ERREUR)) + '<script src="app.js"></script>')
-            donnees = page.encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(donnees)
-            return
+                                '<script src="fausse-api.js"></script><script src="app.js"></script>')
+            return self._envoyer(page, "text/html")
+        if self.path == "/fausse-api.js":
+            return self._envoyer(FAUSSE_API % (json.dumps(INFOS), json.dumps(ERREUR)), "text/javascript")
         super().do_GET()
+
+    def _envoyer(self, texte, genre):
+        donnees = texte.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", genre + "; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(donnees)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")

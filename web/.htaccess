@@ -5,6 +5,10 @@
   Header always set Cross-Origin-Opener-Policy "same-origin"
   Header always set Cross-Origin-Embedder-Policy "require-corp"
   Header always set Cross-Origin-Resource-Policy "same-origin"
+  # Protections courantes : le navigateur ne devine pas le type des fichiers,
+  # et l'adresse de la page n'est pas transmise aux autres sites.
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
 </IfModule>
 
 # Types de fichiers que certains serveurs ne connaissent pas.

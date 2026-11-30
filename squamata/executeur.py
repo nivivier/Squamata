@@ -10,6 +10,7 @@ import codecs
 import json
 import os
 import queue
+import signal
 import subprocess
 import sys
 import threading
@@ -28,6 +29,24 @@ def commande_execution(chemin):
         return [sys.executable, "--executer", chemin]
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return [sys.executable, os.path.join(racine, "main.py"), "--executer", chemin]
+
+
+def _tuer_avec_descendants(processus):
+    """Arrête le programme de l'élève et les processus qu'il a lancés."""
+    try:
+        if sys.platform == "win32":
+            # /T : avec les processus enfants ; /F : sans attendre.
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(processus.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=subprocess.CREATE_NO_WINDOW, timeout=5)
+        else:
+            os.killpg(processus.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        processus.kill()  # au cas où (taskkill absent, groupe déjà vide…)
+    except OSError:
+        pass
 
 
 class Executeur:
@@ -56,6 +75,10 @@ class Executeur:
         options = {}
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NO_WINDOW
+        else:
+            # Groupe de processus à part : « Arrêter » arrête aussi les processus que le
+            # programme a lui-même lancés (subprocess, multiprocessing…).
+            options["start_new_session"] = True
         self.processus = subprocess.Popen(
             commande_execution(chemin),
             stdin=subprocess.PIPE,
@@ -82,10 +105,7 @@ class Executeur:
     def arreter(self):
         if self.en_cours:
             self.arret_demande = True
-            try:
-                self.processus.kill()
-            except OSError:
-                pass
+            _tuer_avec_descendants(self.processus)
 
     def _lire(self, processus, evenements):
         decodeur = codecs.getincrementaldecoder("utf-8")("replace")

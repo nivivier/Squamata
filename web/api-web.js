@@ -19,6 +19,7 @@
   const CLE_REGLAGES = "squamata.reglages";
   const CLE_BROUILLON = "squamata.brouillon";
   const DELAI_ARRET_FORCE = 1500; // ms avant de couper le worker si Python ne s'arrête pas
+  const TAILLE_MAX_FICHIER = 2 * 1024 * 1024; // octets : bien plus qu'un programme d'élève
 
   const partageOk = typeof SharedArrayBuffer !== "undefined" && self.crossOriginIsolated;
   let reglages = lireReglages();
@@ -303,6 +304,9 @@
         return { erreur: "Impossible d'ouvrir le fichier : " + e.message };
       }
       if (!fichier) return null;
+      if (fichier.size > TAILLE_MAX_FICHIER) {
+        return { erreur: "« " + fichier.name + " » est trop gros pour être un programme Python (plus de 2 Mo)." };
+      }
       return { nom: fichier.name, contenu: nettoyer(await fichier.text()), ref };
     },
 

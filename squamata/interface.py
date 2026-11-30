@@ -22,7 +22,7 @@ import time
 
 import webview
 
-from squamata import NOM, VERSION, associations, clic_droit, parametres
+from squamata import NOM, VERSION, associations, clic_droit, fichiers, parametres
 from squamata.executeur import Executeur
 
 DOSSIER_UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
@@ -30,6 +30,7 @@ ICONE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ressources", "
 TYPES_FICHIERS = ("Programmes Python (*.py)", "Tous les fichiers (*.*)")
 INTERVALLE_ENVOI = 0.03        # secondes entre deux envois de sortie à l'interface
 MAX_CARACTERES_PAR_ENVOI = 50000
+TAILLE_MAX_FICHIER = 2 * 1024 * 1024   # octets : bien plus qu'un programme d'élève
 
 # Modules dont l'auto-complétion connaît le contenu (après « math. » par exemple).
 MODULES_CONNUS = (
@@ -138,6 +139,9 @@ class Api:
     def _ouvrir_chemin(self, chemin):
         chemin = os.path.abspath(chemin)
         try:
+            if os.path.getsize(chemin) > TAILLE_MAX_FICHIER:
+                return {"erreur": "« %s » est trop gros pour être un programme Python (plus de 2 Mo)."
+                                  % os.path.basename(chemin)}
             contenu = _lire_fichier(chemin)
         except OSError as exc:
             return {"erreur": "Impossible d'ouvrir « %s » : %s" % (os.path.basename(chemin), exc.strerror or exc)}
@@ -175,8 +179,7 @@ class Api:
 
     def _ecrire(self, chemin, contenu):
         try:
-            with open(chemin, "w", encoding="utf-8", newline="\n") as f:
-                f.write(contenu)
+            fichiers.ecrire(chemin, contenu)
         except OSError as exc:
             return {"erreur": "Impossible d'enregistrer « %s » : %s. Essaie un autre dossier."
                               % (os.path.basename(chemin), exc.strerror or exc)}

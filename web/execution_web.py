@@ -22,6 +22,53 @@ INDISPONIBLES = {
 }
 
 
+# Python reste chargé d'une exécution à l'autre (le recharger prendrait plusieurs
+# secondes). Pour que chaque exécution parte de zéro, comme dans l'application,
+# on note l'état de départ et on le remet avant chaque programme (voir _remettre_a_neuf).
+_DEPART = None
+# Modules internes de Pyodide : à garder (les recharger casserait le lien avec le navigateur).
+_INTERNES = ("pyodide", "_pyodide", "js", "pyodide_js", "micropip")
+
+
+def _remettre_a_neuf():
+    global _DEPART
+    if _DEPART is None:
+        contenus = {nom: dict(module.__dict__) for nom, module in sys.modules.items()
+                    if module is not None and _a_remettre(nom)}
+        _DEPART = (set(sys.modules), contenus, dict(builtins.__dict__), sys.getrecursionlimit())
+        return
+    modules, contenus, fonctions, limite = _DEPART
+    # D'abord les fonctions de base (print, len…) : un programme a pu les remplacer,
+    # et la suite de cette fonction s'en sert.
+    builtins.__dict__.clear()
+    builtins.__dict__.update(fonctions)
+    # Modules importés par les programmes précédents : réimportés à neuf.
+    for nom in list(sys.modules):
+        if nom not in modules and nom.split(".")[0] not in _INTERNES:
+            del sys.modules[nom]
+    # Modules déjà chargés au départ (ex. math) : contenu d'origine
+    # (« math.pi = 4 » ne doit pas durer jusqu'au programme suivant).
+    for nom, contenu in contenus.items():
+        module = sys.modules.get(nom)
+        actuel = module.__dict__ if module is not None else None
+        if actuel is not None and (len(actuel) != len(contenu)
+                                   or any(contenu.get(k, _ABSENT) is not v for k, v in actuel.items())):
+            module.__dict__.clear()
+            module.__dict__.update(contenu)
+    sys.setrecursionlimit(limite)
+
+
+_ABSENT = object()
+
+
+def _a_remettre(nom):
+    """Modules dont le contenu est remis à neuf : pas Python lui-même (sys, builtins),
+    ni Pyodide, ni Squamata (dont ce module, qui garde _DEPART)."""
+    racine = nom.split(".")[0]
+    return (racine not in _INTERNES and racine not in ("sys", "builtins", "__main__", "squamata")
+            and nom != __name__)
+
+
 class _Sortie:
     """Remplace sys.stdout / sys.stderr : le texte part directement vers la console."""
 
@@ -97,6 +144,7 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
     autres : les autres onglets ouverts ({nom: contenu}, en JSON) ; ils sont écrits
     à côté du programme, qui peut donc les importer (import outils).
     """
+    _remettre_a_neuf()
     dossier = "/home/pyodide/eleve"
     os.makedirs(dossier, exist_ok=True)
     for ancien in os.listdir(dossier):  # fichiers d'onglets fermés depuis
@@ -133,11 +181,6 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
     if dossier not in sys.path:
         sys.path.insert(0, dossier)
     os.chdir(dossier)
-    # Des modules de l'élève (ex. outils.py) ont pu changer depuis la dernière exécution.
-    for module in list(sys.modules):
-        fichier = getattr(sys.modules[module], "__file__", None) or ""
-        if fichier.startswith(dossier):
-            del sys.modules[module]
 
     globales = {"__name__": "__main__", "__file__": chemin, "__builtins__": builtins}
     try:
