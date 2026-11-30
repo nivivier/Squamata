@@ -1,0 +1,69 @@
+"""Réglages de Squamata, enregistrés dans un petit fichier JSON.
+
+Emplacement :
+  - Windows : %APPDATA%\\Squamata\\parametres.json
+  - macOS   : ~/Library/Application Support/Squamata/parametres.json
+  - Linux   : ~/.config/squamata/parametres.json
+"""
+
+import json
+import os
+import sys
+
+TAILLE_MIN = 8
+TAILLE_MAX = 40
+
+DEFAUTS = {
+    "taille_police": 14,
+    "position_console": "bas",  # "bas" ou "droite"
+    "proportion_console": 0.35,  # part de la fenêtre occupée par la console
+    "theme": "auto",  # "auto" (comme le système), "clair", "sombre" ou "fantaisie"
+    "dernier_dossier": "",
+}
+
+
+def dossier_config():
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "Squamata")
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Application Support/Squamata")
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "squamata")
+
+
+def chemin_fichier():
+    return os.path.join(dossier_config(), "parametres.json")
+
+
+def charger():
+    """Lit les réglages. Une valeur absente ou invalide reprend sa valeur par défaut."""
+    reglages = dict(DEFAUTS)
+    try:
+        with open(chemin_fichier(), encoding="utf-8") as f:
+            lus = json.load(f)
+    except (OSError, ValueError):
+        return reglages
+    if isinstance(lus, dict):
+        for cle, defaut in DEFAUTS.items():
+            valeur = lus.get(cle)
+            if isinstance(defaut, float) and isinstance(valeur, int) and not isinstance(valeur, bool):
+                valeur = float(valeur)
+            if isinstance(valeur, type(defaut)):
+                reglages[cle] = valeur
+    reglages["taille_police"] = max(TAILLE_MIN, min(TAILLE_MAX, reglages["taille_police"]))
+    if reglages["position_console"] not in ("bas", "droite"):
+        reglages["position_console"] = DEFAUTS["position_console"]
+    if reglages["theme"] not in ("auto", "clair", "sombre", "fantaisie"):
+        reglages["theme"] = DEFAUTS["theme"]
+    reglages["proportion_console"] = max(0.15, min(0.85, reglages["proportion_console"]))
+    return reglages
+
+
+def enregistrer(reglages):
+    try:
+        os.makedirs(dossier_config(), exist_ok=True)
+        with open(chemin_fichier(), "w", encoding="utf-8") as f:
+            json.dump(reglages, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass  # ne pas empêcher l'élève de travailler si le disque refuse

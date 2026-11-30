@@ -1,0 +1,76 @@
+name: Construction
+
+# Construit Squamata pour Windows, macOS et Linux.
+# - à chaque lancement manuel (onglet « Actions » > « Run workflow ») ;
+# - à chaque étiquette v* (ex. v0.1.0) : crée aussi une « Release » GitHub.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  construire:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archive: Squamata-windows.zip
+          - os: macos-latest
+            archive: Squamata-macos.zip
+          - os: ubuntu-22.04   # glibc ancienne = compatible avec plus de distributions
+            archive: Squamata-linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances système (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev libcairo2-dev gir1.2-webkit2-4.1 pkg-config
+
+      - name: Dépendances Python
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          python -m pip install pygobject
+        # pygobject n'est utile que sous Linux (pywebview y utilise GTK + WebKit)
+        if: runner.os == 'Linux'
+
+      - name: Dépendances Python
+        if: runner.os != 'Linux'
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Tests
+        run: python -m unittest discover tests
+
+      - name: Construction
+        run: python build.py
+
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/Squamata -DestinationPath ${{ matrix.archive }}
+
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/Squamata.app ${{ matrix.archive }}
+
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf ${{ matrix.archive }} -C dist Squamata
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+
+      - name: Publication
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.archive }}

@@ -1,0 +1,84 @@
+"""Construit l'application autonome de Squamata pour le système actuel.
+
+Usage (Python 3.10 ou plus récent) :
+    pip install -r requirements.txt pyinstaller
+    python build.py
+
+Résultat dans dist/ :
+  - Windows : dist/Squamata/Squamata.exe (+ dossier _internal)
+  - macOS   : dist/Squamata.app
+  - Linux   : dist/Squamata/Squamata (+ dossier _internal)
+
+PyInstaller ne sait pas compiler pour un autre système : il faut lancer ce
+script sur chaque système (c'est ce que fait .github/workflows/build.yml).
+
+AJOUTER UN MODULE EXTERNE (par exemple pygame) :
+  1. pip install pygame
+  2. ajouter "pygame" à MODULES_SUPPLEMENTAIRES ci-dessous
+  3. relancer python build.py
+"""
+
+import importlib.util
+import os
+import subprocess
+import sys
+
+MODULES_SUPPLEMENTAIRES = []  # ex. ["pygame", "numpy"]
+
+# Modules standards inutiles pour les élèves (tests, outils de développement...).
+EXCLUS = {
+    "test", "idlelib", "ensurepip", "lib2to3", "pydoc_data", "turtledemo", "venv",
+    "tkinter.test", "unittest.test", "ctypes.test", "sqlite3.test",
+    "antigravity", "this", "__phello__", "_pyrepl",
+}
+
+
+def options_modules_standards():
+    """Inclut toute la bibliothèque standard : l'élève peut importer n'importe quel module."""
+    if not hasattr(sys, "stdlib_module_names"):
+        sys.exit("Il faut Python 3.10 ou plus récent pour construire Squamata.")
+    options = []
+    for nom in sorted(sys.stdlib_module_names):
+        if nom in EXCLUS or nom.startswith("_"):
+            continue
+        try:
+            spec = importlib.util.find_spec(nom)
+        except (ImportError, ValueError):
+            continue
+        if spec is None:
+            continue  # module propre à un autre système (ex. winreg sous Linux)
+        if spec.submodule_search_locations is not None:
+            options += ["--collect-submodules", nom]
+        else:
+            options += ["--hidden-import", nom]
+    for nom in EXCLUS:
+        options += ["--exclude-module", nom]
+    return options
+
+
+def main():
+    commande = [
+        sys.executable, "-m", "PyInstaller", "main.py",
+        "--name", "Squamata",
+        "--windowed",          # pas de fenêtre de terminal
+        "--onedir",            # démarrage rapide à chaque exécution (F5)
+        "--noconfirm", "--clean",
+        "--osx-bundle-identifier", "fr.squamata.editeur",
+        # icône de l'application (générée par outils/icones.py)
+        "--icon", os.path.join("squamata", "ressources",
+                               {"darwin": "icone.icns", "win32": "icone.ico"}.get(sys.platform, "icone.png")),
+        "--add-data", os.path.join("squamata", "ressources") + os.pathsep + os.path.join("squamata", "ressources"),
+        # l'interface (HTML, CSS, JS, CodeMirror, polices)
+        "--add-data", os.path.join("squamata", "ui") + os.pathsep + os.path.join("squamata", "ui"),
+        "--collect-all", "webview",
+    ]
+    commande += options_modules_standards()
+    for nom in MODULES_SUPPLEMENTAIRES:
+        commande += ["--collect-all", nom]
+    print("Construction de Squamata…")
+    subprocess.run(commande, check=True)
+    print("Terminé : voir le dossier dist/")
+
+
+if __name__ == "__main__":
+    main()
