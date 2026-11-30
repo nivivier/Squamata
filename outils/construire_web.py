@@ -112,6 +112,10 @@ def construire():
     if balise not in page:
         sys.exit("index.html : balise %s introuvable." % balise)
     page = page.replace(balise, '<script src="api-web.js"></script>\n  ' + balise)
+    # 'unsafe-eval' ne sert qu'au pont de pywebview (application) : la version web s'en passe.
+    if "script-src 'self' 'unsafe-eval';" not in page:
+        sys.exit("index.html : Content-Security-Policy introuvable ou modifiée.")
+    page = page.replace("script-src 'self' 'unsafe-eval';", "script-src 'self';")
     with open(page_chemin, "w", encoding="utf-8") as f:
         f.write(page)
 

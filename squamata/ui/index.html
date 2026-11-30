@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <!-- Seuls les fichiers de Squamata peuvent s'exécuter dans la page (aucun script venu
+       d'ailleurs ni écrit dans la page). Les styles en ligne servent à CodeMirror ;
+       'unsafe-eval' sert au pont de pywebview (la version web le retire). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Squamata</title>
   <link rel="stylesheet" href="style.css">
   <script src="vendor/codemirror.js"></script>
@@ -70,9 +74,8 @@
   </main>
 
   <footer class="barre-etat">
-    <span id="position">Ligne 1, colonne 1</span>
-    <span class="espace"></span>
     <span id="info-python"></span>
+    <span class="espace"></span>
     <div class="segments compact" id="choix-theme" role="radiogroup" aria-label="Apparence">
       <button data-valeur="auto" data-icone="auto" data-aide="Apparence automatique (comme le système)" aria-label="Apparence automatique"></button>
       <button data-valeur="clair" data-icone="clair" data-aide="Apparence claire" aria-label="Apparence claire"></button>

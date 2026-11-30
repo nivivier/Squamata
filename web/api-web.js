@@ -49,11 +49,15 @@
   /* ---------------- Exécution ---------------- */
   let erreurChargement = null; // message si Python n'a pas pu démarrer
   let worker = null, pret = false, enAttente = null, enCours = false, arrete = false, minuteurArret = null;
+  // numero : exécution affichée par l'interface. occupe : le worker exécute encore un programme
+  // (peut-être un ancien, en train de s'arrêter) : le suivant attend dans enAttente.
+  let numero = 0, occupe = false, numeroWorker = 0;
   let partage = null, controle = null, donnees = null, interruption = null;
   const encodeur = new TextEncoder();
 
   function creerWorker() {
     pret = false;
+    occupe = false;
     erreurChargement = null;
     if (partageOk && !partage) {
       partage = {
@@ -81,7 +85,6 @@
   }
 
   function finir(code) {
-    clearTimeout(minuteurArret);
     if (!enCours) return;
     enCours = false;
     envoyerALInterface([["fin", { code, arrete }]]);
@@ -108,12 +111,12 @@
   function recevoirDuWorker(m) {
     if (m.type === "pret") {
       pret = true;
-      if (enAttente) { const a = enAttente; enAttente = null; texteEtat("En cours"); lancer(a); }
+      lancerEnAttente();
     } else if (m.type === "texte") {
-      if (enCours && !arrete) envoyerALInterface([["texte", m.texte]]);
+      if (m.numero === numero && enCours && !arrete) envoyerALInterface([["texte", m.texte]]);
       if (controle) { Atomics.sub(controle, 2, 1); Atomics.notify(controle, 2); }
     } else if (m.type === "erreur") {
-      if (!enCours || arrete) return;
+      if (m.numero !== numero || !enCours || arrete) return;
       const info = m.info;
       info.fichierCourant = info.fichier === DOSSIER_ELEVE + nomExecute;
       if (!info.fichierCourant && info.fichier) {
@@ -122,11 +125,14 @@
       }
       envoyerALInterface([["erreur", info]]);
     } else if (m.type === "sansSaisie") {
+      if (m.numero !== numero) return;
       envoyerALInterface([["texte",
         "\n[input() ne peut pas fonctionner ici : le site n'est pas réglé pour (fichier .htaccess de Squamata) "
         + "ou le navigateur est trop ancien. Le programme s'arrête.]\n"]]);
     } else if (m.type === "fin") {
-      finir(m.code);
+      occupe = false;
+      if (m.numero === numero) finir(m.code);  // sinon : fin d'un ancien programme, arrêté
+      lancerEnAttente();
     } else if (m.type === "echec") {
       echec(m.message);
     }
@@ -136,7 +142,17 @@
     return /^[^/\\]+\.py$/i.test(n || "") ? n : "sans_titre.py";
   }
 
+  function lancerEnAttente() {
+    if (!enAttente || !pret || occupe) return;
+    const a = enAttente;
+    enAttente = null;
+    texteEtat("En cours");
+    lancer(a);
+  }
+
   function lancer(demande) {
+    occupe = true;
+    demande.numero = numeroWorker = numero;
     if (controle) {
       Atomics.store(controle, 0, 0);
       Atomics.store(controle, 2, 0);
@@ -339,14 +355,15 @@
         if (o.ref) refsExecutees[o.nom] = o.ref;
       }
       const demande = { source: contenu, nom: nomExecute, autres: JSON.stringify(autres) };
+      numero++;
       enCours = true;
       arrete = false;
-      if (pret) lancer(demande);
+      if (pret && !occupe) lancer(demande);
       else if (erreurChargement) {
         setTimeout(() => { envoyerALInterface([["texte", messageEchec()]]); finir(1); }, 0);
       } else {
-        enAttente = demande;
-        setTimeout(() => { if (enAttente !== null) texteEtat("Chargement de Python…"); }, 0);
+        enAttente = demande;  // Python se charge, ou l'ancien programme s'arrête
+        if (!pret) setTimeout(() => { if (enAttente !== null) texteEtat("Chargement de Python…"); }, 0);
       }
       sauverBrouillon();
       return { nom: nom || "sans titre", enregistre: false };
@@ -373,11 +390,13 @@
         Atomics.notify(controle, 2);
       }
       // Si Python ne répond pas (calcul dans du code non Python), on coupe le worker.
+      // (Le programme suivant, s'il y en a un, attend dans enAttente et démarre ensuite.)
+      const arrete_ = numeroWorker;
       minuteurArret = setTimeout(() => {
-        if (!enCours) return;
+        if (!occupe || numeroWorker !== arrete_) return;
         worker.terminate();
         creerWorker();
-        finir(-9);
+        if (numero === arrete_) finir(-9);
       }, controle ? DELAI_ARRET_FORCE : 0);
     },
 

@@ -14,9 +14,11 @@ import json
 import keyword
 import os
 import queue
+import shutil
 import sys
 import tempfile
 import threading
+import time
 
 import webview
 
@@ -75,6 +77,8 @@ class Api:
         self._fermeture_autorisee = False
         self._executeur = Executeur()
         self._chemin_execute = None
+        self._dossier_temporaire = None
+        self._fichiers = set()            # fichiers ouverts ou enregistrés (voir _connu)   # créé au premier programme exécuté sans fichier
         self._reglages = parametres.charger()
         self._fichier_initial = fichier_initial
 
@@ -138,10 +142,19 @@ class Api:
         except OSError as exc:
             return {"erreur": "Impossible d'ouvrir « %s » : %s" % (os.path.basename(chemin), exc.strerror or exc)}
         self._memoriser_dossier(chemin)
+        self._fichiers.add(chemin)
         return {"nom": self._nom(chemin), "contenu": contenu, "ref": chemin}
 
+    def _connu(self, ref):
+        """Vrai si ref est un fichier que l'élève a ouvert ou enregistré dans Squamata.
+
+        L'interface ne peut écrire que dans ces fichiers : même si une page piégée
+        arrivait à appeler l'API, elle ne pourrait pas écrire ailleurs sur le disque.
+        """
+        return bool(ref) and ref in self._fichiers
+
     def enregistrer(self, ref, contenu):
-        if not ref:
+        if not self._connu(ref):
             return self.enregistrer_sous(ref, contenu)
         return self._ecrire(ref, contenu)
 
@@ -167,6 +180,7 @@ class Api:
         except OSError as exc:
             return {"erreur": "Impossible d'enregistrer « %s » : %s. Essaie un autre dossier."
                               % (os.path.basename(chemin), exc.strerror or exc)}
+        self._fichiers.add(chemin)
         return {"nom": self._nom(chemin), "ref": chemin}
 
     # ------------------------------------------------------------------
@@ -176,18 +190,25 @@ class Api:
         """Exécute le programme de l'onglet affiché (enregistré d'abord s'il a un fichier).
 
         nom : nom de l'onglet (utile à la version web seulement)."""
+        if ref and not self._connu(ref):
+            return {"erreur": "Ce fichier n'a pas été ouvert dans Squamata : enregistre-le d'abord."}
         if ref:
             resultat = self._ecrire(ref, contenu)
             if "erreur" in resultat:
                 return resultat
             chemin = ref
         else:
-            # Programme pas encore enregistré : on l'exécute depuis un fichier temporaire.
-            dossier = os.path.join(tempfile.gettempdir(), "squamata")
-            os.makedirs(dossier, exist_ok=True)
-            chemin = os.path.join(dossier, "sans_titre.py")
-            with open(chemin, "w", encoding="utf-8", newline="\n") as f:
-                f.write(contenu)
+            # Programme pas encore enregistré : on l'exécute depuis un fichier temporaire,
+            # dans un dossier réservé à l'utilisateur (un dossier commun comme /tmp/squamata
+            # pourrait être préparé par un autre utilisateur de l'ordinateur).
+            if not self._dossier_temporaire or not os.path.isdir(self._dossier_temporaire):
+                self._dossier_temporaire = tempfile.mkdtemp(prefix="squamata-")
+            chemin = os.path.join(self._dossier_temporaire, "sans_titre.py")
+            try:
+                with open(chemin, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(contenu)
+            except OSError as exc:
+                return {"erreur": "Impossible de préparer le programme : %s" % (exc.strerror or exc)}
         self._chemin_execute = os.path.abspath(chemin)
         try:
             self._executeur.demarrer(chemin)
@@ -204,30 +225,43 @@ class Api:
         self._executeur.arreter()
 
     def _transmettre_sortie(self, evenements):
-        """Envoie la sortie du programme à l'interface, par paquets."""
+        """Envoie la sortie du programme à l'interface, par paquets.
+
+        Un paquet part toutes les INTERVALLE_ENVOI secondes, ou dès qu'il atteint
+        MAX_CARACTERES_PAR_ENVOI : un print() dans une boucle infinie s'affiche donc
+        au fil de l'eau, et la file d'attente limitée (voir executeur.py) freine le
+        programme au lieu de tout accumuler en mémoire.
+
+        Si un autre programme a été lancé entre-temps, la fin de celui-ci est
+        lue mais pas envoyée : elle arrêterait l'affichage du nouveau programme.
+        """
         termine = False
         while not termine:
-            paquet, taille = [], 0
             try:
-                paquet.append(evenements.get(timeout=0.5))
+                paquet = [evenements.get(timeout=0.5)]
             except queue.Empty:
                 continue
-            fin_envoi = INTERVALLE_ENVOI
-            while taille < MAX_CARACTERES_PAR_ENVOI:
+            taille = len(paquet[0][1]) if paquet[0][0] == "texte" else 0
+            limite = time.monotonic() + INTERVALLE_ENVOI
+            while paquet[-1][0] != "fin" and taille < MAX_CARACTERES_PAR_ENVOI:
+                reste = limite - time.monotonic()
+                if reste <= 0:
+                    break
                 try:
-                    paquet.append(evenements.get(timeout=fin_envoi))
+                    paquet.append(evenements.get(timeout=reste))
                 except queue.Empty:
                     break
-                fin_envoi = 0.005
-                if paquet[-1][0] == "fin":
-                    break
+                if paquet[-1][0] == "texte":
+                    taille += len(paquet[-1][1])
+            actuel = evenements is self._executeur.evenements
             envoi = []
             for genre, valeur in paquet:
                 if genre == "texte":
-                    if self._executeur.arret_demande:
-                        continue  # après « Arrêter », on jette le reste
-                    taille += len(valeur)
+                    if self._executeur.arret_demande or not actuel:
+                        continue  # après « Arrêter » (ou une relance), on jette le reste
                 elif genre == "erreur":
+                    if not actuel:
+                        continue
                     fichier = valeur.get("fichier")
                     valeur["fichierCourant"] = bool(fichier) and os.path.abspath(fichier) == self._chemin_execute
                     if fichier and not valeur["fichierCourant"] and os.path.isfile(fichier):
@@ -236,6 +270,8 @@ class Api:
                         valeur["nomFichier"] = os.path.basename(fichier)
                 elif genre == "fin":
                     termine = True
+                    if not actuel:
+                        continue
                     valeur = {"code": valeur, "arrete": self._executeur.arret_demande}
                 envoi.append([genre, valeur])
             if envoi and self._fenetre:
@@ -326,6 +362,8 @@ def lancer(fichier=None):
     # cette sortie immédiate, Python les attendrait indéfiniment et l'application resterait
     # bloquée. Les réglages et fichiers sont déjà écrits à ce stade.
     api._executeur.arreter()
+    if api._dossier_temporaire:
+        shutil.rmtree(api._dossier_temporaire, ignore_errors=True)
     if sys.stdout:  # absent dans l'application autonome sans terminal
         sys.stdout.flush()
     os._exit(0)

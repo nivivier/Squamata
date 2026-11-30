@@ -32,7 +32,7 @@ const ICONES = {
   nouveau: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/>',
   ouvrir: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
   enregistrer: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
-  "enregistrer-sous": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 11v7"/><path d="m9 15 3 3 3-3"/>',
+  "enregistrer-sous": '<path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.2a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V10"/><path d="M7 21v-7a1 1 0 0 1 1-1h4"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/><path d="M21.4 14.6a1.6 1.6 0 0 0-2.3-2.3l-5.2 5.2a2 2 0 0 0-.5.9L13 21l2.6-.4a2 2 0 0 0 .9-.5z"/>',
   fermer: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   executer: { plein: true, d: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/>' },
   arreter: { plein: true, d: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>' },
@@ -86,7 +86,13 @@ document.addEventListener("mouseover", (e) => {
   if (!cible || bulleBloquee) { bulle.classList.remove("visible"); return; }
   minuteurBulle = setTimeout(() => {
     const r = cible.dataset.raccourci;
-    bulle.innerHTML = cible.dataset.aide + (r ? `<kbd>${texteRaccourci(r)}</kbd>` : "");
+    // Texte seulement (jamais innerHTML) : l'aide peut contenir un nom de fichier.
+    bulle.textContent = cible.dataset.aide;
+    if (r) {
+      const touche = document.createElement("kbd");
+      touche.textContent = texteRaccourci(r);
+      bulle.appendChild(touche);
+    }
     document.body.appendChild(bulle);
     const b = cible.getBoundingClientRect();
     const l = bulle.getBoundingClientRect();
@@ -356,7 +362,6 @@ function creerEditeur() {
             majModification();
             if (actif.erreur) effacerErreurEditeur();
           }
-          if (maj.selectionSet || maj.docChanged) majPosition();
         }),
         themeEditeur,
   ];
@@ -404,7 +409,6 @@ function activerOnglet(o) {
     minuteurEnregistre = null;
     majOnglets();
     majModification();
-    majPosition();
   }
   if (!dialogueOuvert) vue.focus();
 }
@@ -528,12 +532,6 @@ function marquerEnregistre(o, r) {
   o.docEnregistre = etatDe(o).doc;
   majOnglets();
   majModification();
-}
-
-function majPosition() {
-  const pos = vue.state.selection.main.head;
-  const ligne = vue.state.doc.lineAt(pos);
-  $("#position").textContent = `Ligne ${ligne.number}, colonne ${pos - ligne.from + 1}`;
 }
 
 /** Souligne la ligne de l'erreur dans l'onglet concerné (affiché ou non). */
@@ -737,7 +735,8 @@ function afficherSaisie() {
   curseur.className = "curseur-saisie";
   curseur.setAttribute("aria-hidden", "true");
   champ.append(saisie, curseur);
-  const placer = () => placerCurseur(saisie, curseur);
+  const champTexte = saisie;  // « saisie » repasse à null quand la ligne est retirée
+  const placer = () => placerCurseur(champTexte, curseur);
   for (const ev of ["input", "keydown", "keyup", "click", "focus", "blur", "select", "scroll"]) {
     saisie.addEventListener(ev, () => requestAnimationFrame(placer));
   }

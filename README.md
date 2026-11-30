@@ -117,7 +117,7 @@ Ajouter un test dans `tests/test_erreurs.py` pour chaque nouveau cas.
 ### Construire l'application autonome
 
 ```bash
-.venv/bin/pip install pyinstaller
+.venv/bin/pip install pyinstaller==6.22.3
 .venv/bin/python build.py
 ```
 

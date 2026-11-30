@@ -19,6 +19,7 @@ let pyodide = null;
 let executer = null;
 let controle = null, donnees = null;
 let tampon = "", dernierEnvoi = 0;
+let numero = 0; // numéro de l'exécution en cours, joint à chaque message (voir api-web.js)
 const decodeur = new TextDecoder();
 
 function envoyerTexte() {
@@ -31,7 +32,7 @@ function envoyerTexte() {
     }
     Atomics.add(controle, 2, 1);
   }
-  postMessage({ type: "texte", texte: tampon });
+  postMessage({ type: "texte", texte: tampon, numero });
   tampon = "";
   dernierEnvoi = Date.now();
 }
@@ -44,10 +45,10 @@ function ecrire(texte) {
 function lireLigne() {
   envoyerTexte();
   if (!controle) {
-    postMessage({ type: "sansSaisie" });
+    postMessage({ type: "sansSaisie", numero });
     return undefined; // devient None en Python (null deviendrait « jsnull »)
   }
-  postMessage({ type: "attente" });
+  postMessage({ type: "attente", numero });
   Atomics.wait(controle, 0, 0);
   const etat = Atomics.load(controle, 0);
   const longueur = Atomics.load(controle, 1);
@@ -83,17 +84,18 @@ async function demarrer(message) {
 }
 
 function lancer(message) {
+  numero = message.numero;
   tampon = "";
   dernierEnvoi = Date.now();
   let code = 1;
   try {
     code = executer(message.source, message.nom, message.autres || "{}", ecrire, lireLigne,
-                    (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info) }); });
+                    (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info), numero }); });
   } catch (e) {
     ecrire("\n" + String(e) + "\n");
   }
   envoyerTexte();
-  postMessage({ type: "fin", code });
+  postMessage({ type: "fin", code, numero });
 }
 
 onmessage = async (e) => {

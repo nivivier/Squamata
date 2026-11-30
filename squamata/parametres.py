@@ -63,7 +63,11 @@ def charger():
 def enregistrer(reglages):
     try:
         os.makedirs(dossier_config(), exist_ok=True)
-        with open(chemin_fichier(), "w", encoding="utf-8") as f:
+        # Écrit à côté puis remplace : une coupure en pleine écriture ne laisse
+        # jamais un fichier de réglages à moitié écrit.
+        provisoire = chemin_fichier() + ".tmp"
+        with open(provisoire, "w", encoding="utf-8") as f:
             json.dump(reglages, f, ensure_ascii=False, indent=2)
+        os.replace(provisoire, chemin_fichier())
     except OSError:
         pass  # ne pas empêcher l'élève de travailler si le disque refuse

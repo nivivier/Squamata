@@ -385,7 +385,7 @@ body.redimensionne #espace-travail { pointer-events: none; }
 }
 .barre-etat > * { flex: none; white-space: nowrap; }
 .barre-etat > .espace { flex: 1; }
-#position { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#info-python { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Curseur de zoom, à droite de la barre d'état (comme dans Word). */
 .zoom { display: flex; align-items: center; gap: 2px; margin-right: -6px; }
@@ -421,6 +421,8 @@ svg.icone { width: 18px; height: 18px; flex: none; fill: none; stroke: currentCo
   stroke-linecap: round; stroke-linejoin: round; }
 svg.icone.plein { fill: currentColor; stroke: none; }
 .petit svg.icone { width: 15px; height: 15px; }
+/* Le conteneur prend exactement la taille de l'icône (sinon la hauteur de ligne la décale). */
+span[data-icone] { display: inline-flex; }
 
 button { font: inherit; color: inherit; }
 .bouton-icone {
@@ -467,9 +469,9 @@ button { font: inherit; color: inherit; }
 @media (max-width: 720px) {
   .bouton-outil > span:last-child { display: none; }
   .bouton-outil { padding: 0 8px; }
-  /* Barre d'état : sans la version de Python ni le curseur de zoom (les boutons − et + restent). */
+  /* Barre d'état : sans le curseur de zoom (les boutons − et + restent). */
   .barre-etat { gap: 10px; }
-  #info-python, #zoom-curseur { display: none; }
+  #zoom-curseur { display: none; }
 }
 
 .bouton {

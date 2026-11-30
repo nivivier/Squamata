@@ -1,7 +1,7 @@
 """Construit l'application autonome de Squamata pour le système actuel.
 
 Usage (Python 3.10 ou plus récent) :
-    pip install -r requirements.txt pyinstaller
+    pip install -r requirements.txt pyinstaller==6.22.3
     python build.py
 
 Résultat dans dist/ :
