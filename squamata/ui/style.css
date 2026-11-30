@@ -230,7 +230,9 @@ body:not(.pret) { visibility: hidden; }
   background: var(--fond-barre);
   border-bottom: 1px solid var(--bordure);
 }
-.marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 8px; }
+/* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
+.marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
+.fichier:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
 .logo { width: 26px; height: 26px; flex: none; }
 .fichier { display: flex; align-items: center; gap: 7px; min-width: 0; }
 /* État du fichier : « Modifié », « Pas encore enregistré », « ✓ Enregistré » */
@@ -257,7 +259,6 @@ body:not(.pret) { visibility: hidden; }
 .groupe-boutons {
   display: flex;
   gap: 2px;
-  margin-left: 2px;
 }
 
 #espace-travail { flex: 1; display: flex; min-height: 0; }
