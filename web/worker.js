@@ -67,12 +67,12 @@ async function demarrer(message) {
   pyodide.setStderr({ write: (o) => { ecrire(decodeur.decode(o)); return o.length; } });
 
   // Les fichiers Python de Squamata (dont les explications d'erreur) vont sur le disque virtuel.
+  // (dans python.json, car beaucoup d'hébergeurs refusent d'envoyer des fichiers .py)
+  const reponse = await fetch(new URL("python.json", import.meta.url));
+  if (!reponse.ok) throw new Error("le fichier python.json est introuvable (erreur " + reponse.status + ")");
   const FS = pyodide.FS;
   FS.mkdirTree("/home/pyodide/squamata");
-  for (const [chemin, nom] of [["python/squamata/__init__.py", "squamata/__init__.py"],
-                               ["python/squamata/erreurs.py", "squamata/erreurs.py"],
-                               ["python/execution_web.py", "execution_web.py"]]) {
-    const texte = await (await fetch(new URL(chemin, import.meta.url))).text();
+  for (const [nom, texte] of Object.entries(await reponse.json())) {
     FS.writeFile("/home/pyodide/" + nom, texte);
   }
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");

@@ -535,6 +535,7 @@ kbd {
 .saisie-utilisateur { color: var(--accent); font-weight: 700; }
 
 .ligne-saisie { display: inline; }
+.champ-saisie { position: relative; display: inline-block; width: 60%; min-width: 4ch; vertical-align: bottom; }
 .ligne-saisie input {
   font: inherit;
   color: var(--accent);
@@ -544,10 +545,24 @@ kbd {
   outline: none;
   padding: 0;
   margin: 0;
-  min-width: 2ch;
-  width: 60%;
-  caret-color: var(--accent);
+  width: 100%;
+  caret-color: transparent; /* remplacé par .curseur-saisie, plus visible */
 }
+.curseur-saisie {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 1.25em;
+  margin-top: -0.625em;
+  border-radius: 1.5px;
+  background: var(--accent);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.curseur-saisie.actif { opacity: 1; animation: clignoter 1.05s steps(1, end) infinite; }
+.curseur-saisie.cache { visibility: hidden; }
+@keyframes clignoter { 0% { opacity: 1; } 50% { opacity: 0; } }
 
 /* Carte d'erreur */
 .carte-erreur {

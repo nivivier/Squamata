@@ -472,7 +472,7 @@ function viderConsole() {
 }
 
 function insererDansConsole(noeud) {
-  const ligneSaisie = saisie && saisie.parentElement;
+  const ligneSaisie = saisie && saisie.closest(".ligne-saisie");
   if (ligneSaisie && ligneSaisie.parentElement === sortie) sortie.insertBefore(noeud, ligneSaisie);
   else sortie.appendChild(noeud);
 }
@@ -596,12 +596,40 @@ function afficherSaisie() {
     ecrireTexte("\n");
     api.envoyer(valeur);
   });
-  ligne.appendChild(saisie);
+  // Curseur épais et bleu : l'élève voit tout de suite qu'il doit taper sa réponse.
+  const champ = document.createElement("span");
+  champ.className = "champ-saisie";
+  const curseur = document.createElement("span");
+  curseur.className = "curseur-saisie";
+  curseur.setAttribute("aria-hidden", "true");
+  champ.append(saisie, curseur);
+  const placer = () => placerCurseur(saisie, curseur);
+  for (const ev of ["input", "keydown", "keyup", "click", "focus", "blur", "select", "scroll"]) {
+    saisie.addEventListener(ev, () => requestAnimationFrame(placer));
+  }
+  ligne.appendChild(champ);
   sortie.appendChild(ligne);
+  placer();
+}
+
+const mesureTexte = document.createElement("canvas").getContext("2d");
+function placerCurseur(champ, curseur) {
+  if (!champ.isConnected) return;
+  const style = getComputedStyle(champ);
+  mesureTexte.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const debut = champ.selectionStart ?? champ.value.length;
+  const x = mesureTexte.measureText(champ.value.slice(0, debut)).width - champ.scrollLeft;
+  curseur.style.transform = `translateX(${Math.max(0, Math.min(x, champ.clientWidth - 3))}px)`;
+  curseur.classList.toggle("cache", champ.selectionStart !== champ.selectionEnd);
+  curseur.classList.toggle("actif", document.activeElement === champ);
+  // Relance le clignotement : le curseur reste allumé pendant qu'on tape.
+  curseur.style.animation = "none";
+  void curseur.offsetWidth;
+  curseur.style.animation = "";
 }
 
 function retirerSaisie() {
-  if (saisie && saisie.parentElement) saisie.parentElement.remove();
+  if (saisie && saisie.closest(".ligne-saisie")) saisie.closest(".ligne-saisie").remove();
   saisie = null;
 }
 

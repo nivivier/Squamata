@@ -42,12 +42,14 @@
   }
 
   /* ---------------- Exécution ---------------- */
+  let erreurChargement = null; // message si Python n'a pas pu démarrer
   let worker = null, pret = false, enAttente = null, enCours = false, arrete = false, minuteurArret = null;
   let partage = null, controle = null, donnees = null, interruption = null;
   const encodeur = new TextEncoder();
 
   function creerWorker() {
     pret = false;
+    erreurChargement = null;
     if (partageOk && !partage) {
       partage = {
         controle: new SharedArrayBuffer(16),
@@ -60,7 +62,7 @@
     }
     worker = new Worker("worker.js", { type: "module" });
     worker.onmessage = (e) => recevoirDuWorker(e.data);
-    worker.onerror = (e) => echec(e.message || "le moteur Python n'a pas pu démarrer");
+    worker.onerror = (e) => echec(e.message || "un fichier du site n'a pas pu être chargé");
     worker.postMessage({ type: "init", partage });
   }
 
@@ -80,12 +82,22 @@
     envoyerALInterface([["fin", { code, arrete }]]);
   }
 
+  function messageEchec() {
+    return "Python n'a pas pu démarrer dans le navigateur : " + erreurChargement + ".\n"
+      + "Recharge la page. Si le problème continue, le site est peut-être mal installé "
+      + "(voir « Version web » dans le README de Squamata).\n";
+  }
+
+  // Une erreur au chargement arrive souvent avant le premier clic sur Exécuter :
+  // on la garde pour l'afficher à ce moment-là au lieu d'attendre indéfiniment.
   function echec(message) {
+    console.error("Squamata :", message);
+    if (!pret) erreurChargement = message;
     if (enCours) {
-      envoyerALInterface([["texte", "Impossible de lancer Python dans le navigateur : " + message + "\n"]]);
+      enAttente = null;
+      envoyerALInterface([["texte", pret ? "Erreur interne : " + message + "\n" : messageEchec()]]);
       finir(1);
     }
-    console.error(message);
   }
 
   function recevoirDuWorker(m) {
@@ -296,7 +308,9 @@
       enCours = true;
       arrete = false;
       if (pret) lancer(contenu);
-      else {
+      else if (erreurChargement) {
+        setTimeout(() => { envoyerALInterface([["texte", messageEchec()]]); finir(1); }, 0);
+      } else {
         enAttente = contenu;
         setTimeout(() => { if (enAttente !== null) texteEtat("Chargement de Python…"); }, 0);
       }

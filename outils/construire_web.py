@@ -10,7 +10,8 @@ Ce qui est assemblé :
   - l'interface de l'application (squamata/ui/), sans modification ;
   - web/api-web.js, qui remplace la partie Python de l'application ;
   - web/worker.js et web/execution_web.py, qui exécutent le programme de l'élève ;
-  - squamata/erreurs.py, les mêmes explications d'erreur que l'application ;
+  - squamata/erreurs.py, les mêmes explications d'erreur que l'application
+    (avec execution_web.py, dans python.json : les hébergeurs refusent souvent les .py) ;
   - Pyodide (Python compilé pour le navigateur), téléchargé une seule fois puis gardé
     dans build/ : les empreintes SHA-256 ci-dessous garantissent qu'il n'a pas été modifié.
 """
@@ -116,10 +117,19 @@ def construire():
 
     for nom in ("api-web.js", "worker.js", "sw.js", ".htaccess"):
         shutil.copy2(os.path.join(SOURCE_WEB, nom), SORTIE)
-    os.makedirs(os.path.join(SORTIE, "python", "squamata"))
-    shutil.copy2(os.path.join(SOURCE_WEB, "execution_web.py"), os.path.join(SORTIE, "python"))
-    for nom in ("__init__.py", "erreurs.py"):
-        shutil.copy2(os.path.join(RACINE, "squamata", nom), os.path.join(SORTIE, "python", "squamata"))
+    # Les fichiers Python voyagent dans un fichier JSON : beaucoup d'hébergeurs
+    # refusent d'envoyer des fichiers .py (erreur 403) ou essaient de les exécuter.
+    fichiers_python = {
+        "execution_web.py": os.path.join(SOURCE_WEB, "execution_web.py"),
+        "squamata/__init__.py": os.path.join(RACINE, "squamata", "__init__.py"),
+        "squamata/erreurs.py": os.path.join(RACINE, "squamata", "erreurs.py"),
+    }
+    paquet = {}
+    for nom, chemin in fichiers_python.items():
+        with open(chemin, encoding="utf-8") as f:
+            paquet[nom] = f.read()
+    with open(os.path.join(SORTIE, "python.json"), "w", encoding="utf-8") as f:
+        json.dump(paquet, f, ensure_ascii=False)
     shutil.copytree(dossier_pyodide, os.path.join(SORTIE, "pyodide"))
 
     with open(os.path.join(SORTIE, "infos-python.json"), "w", encoding="utf-8") as f:
