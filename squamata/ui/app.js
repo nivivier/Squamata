@@ -8,7 +8,7 @@
 
 const {
   EditorState, EditorView, Compartment, StateEffect, StateField, Decoration, keymap, lineNumbers,
-  highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars, placeholder,
+  highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars,
   history, defaultKeymap, historyKeymap, indentWithTab, indentOnInput, bracketMatching, indentUnit,
   syntaxHighlighting, HighlightStyle, syntaxTree, autocompletion, completionKeymap, closeBrackets,
   closeBracketsKeymap, searchKeymap, highlightSelectionMatches, setDiagnostics, lintGutter, python, tags: t,
@@ -202,7 +202,6 @@ const themeEditeur = EditorView.theme({
   // Pas de cadre autour de la parenthèse : ses bords se mêlaient au curseur placé juste à côté.
   ".cm-matchingBracket": { backgroundColor: "var(--accent-doux)", boxShadow: "inset 0 -2px 0 var(--accent)", borderRadius: "2px 2px 0 0" },
   ".cm-selectionMatch": { backgroundColor: "var(--accent-doux)" },
-  ".cm-placeholder": { color: "var(--texte-discret)", fontStyle: "italic" },
   ".cm-specialChar": { color: "var(--danger)" },
   ".cm-ligne-erreur": { backgroundColor: "var(--ligne-erreur)" },
   ".cm-lintRange-error": { backgroundImage: "none", textDecoration: "underline wavy var(--danger)", textUnderlineOffset: "4px" },
@@ -350,7 +349,6 @@ function creerEditeur() {
         lintGutter(),
         champErreur,
         phrases,
-        placeholder("Écris ton programme ici, puis clique sur Exécuter."),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap,
                    ...completionKeymap, indentWithTab]),
         EditorView.updateListener.of((maj) => {

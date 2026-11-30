@@ -8,6 +8,8 @@ Produit dans squamata/ressources/ :
   - icone.ico   (Windows)
   - icone.png   (Linux et fenêtre)
   - icone.svg   (dessin source, version pleine)
+  - fichier.ico, fichier.icns, fichier.png : icône des fichiers .py ouverts avec
+    Squamata (une feuille avec le logo dedans)
 
 Les fichiers produits sont gardés dans le dépôt : ce script ne sert que si
 l'on veut changer le dessin.
@@ -63,9 +65,48 @@ def dessin(marge, ombre):
 </svg>"""
 
 
+def dessin_fichier(ombre):
+    """Icône des fichiers .py : une feuille au coin plié, avec le logo dedans."""
+    pli = 230
+    g, d, h, b = 170, 854, 40, 984          # bords de la feuille
+    logo, cx, cy = 430, 512, 610             # taille et centre du logo
+    lx, ly = cx - logo / 2, cy - logo / 2
+    filtre = """<filter id="ombre" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.25"/></filter>""" if ombre else ""
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ee0a1"/><stop offset="1" stop-color="#0784b5"/>
+    </linearGradient>
+    <linearGradient id="papier" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef3f6"/>
+    </linearGradient>
+    {filtre}
+  </defs>
+  <g {'filter="url(#ombre)"' if ombre else ''}>
+    <path d="M{g + 40} {h} H{d - pli} L{d} {h + pli} V{b - 40} Q{d} {b} {d - 40} {b} H{g + 40} Q{g} {b} {g} {b - 40} V{h + 40} Q{g} {h} {g + 40} {h} Z"
+          fill="url(#papier)" stroke="#b8c4cc" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+  <path d="M{d - pli} {h} V{h + pli - 40} Q{d - pli} {h + pli} {d - pli + 40} {h + pli} H{d}"
+        fill="#dfe7ec" stroke="#b8c4cc" stroke-width="14" stroke-linejoin="round"/>
+  <rect x="{lx}" y="{ly}" width="{logo}" height="{logo}" rx="{logo * 0.225}" fill="url(#fond)"/>
+  <g transform="translate({lx} {ly}) scale({logo / 32})">{SERPENT}</g>
+</svg>"""
+
+
 def image(svg, taille):
     png = bytes(resvg_py.svg_to_bytes(svg_string=svg, width=taille, height=taille))
     return Image.open(io.BytesIO(png)).convert("RGBA")
+
+
+def icns(svg, nom):
+    dossier = os.path.join(tempfile.mkdtemp(), "icone.iconset")
+    os.makedirs(dossier)
+    for taille in (16, 32, 128, 256, 512):
+        image(svg, taille).save(os.path.join(dossier, "icon_%dx%d.png" % (taille, taille)))
+        image(svg, taille * 2).save(os.path.join(dossier, "icon_%dx%d@2x.png" % (taille, taille)))
+    subprocess.run(["iconutil", "-c", "icns", dossier, "-o", os.path.join(SORTIE, nom)], check=True)
+    shutil.rmtree(os.path.dirname(dossier))
 
 
 def main():
@@ -81,16 +122,16 @@ def main():
     grande.save(os.path.join(SORTIE, "icone.ico"),
                 sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+    fichier = dessin_fichier(ombre=False)
+    image(fichier, 512).save(os.path.join(SORTIE, "fichier.png"))
+    image(fichier, 256).save(os.path.join(SORTIE, "fichier.ico"),
+                             sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
     if sys.platform == "darwin":
-        dossier = os.path.join(tempfile.mkdtemp(), "icone.iconset")
-        os.makedirs(dossier)
-        for taille in (16, 32, 128, 256, 512):
-            image(mac, taille).save(os.path.join(dossier, "icon_%dx%d.png" % (taille, taille)))
-            image(mac, taille * 2).save(os.path.join(dossier, "icon_%dx%d@2x.png" % (taille, taille)))
-        subprocess.run(["iconutil", "-c", "icns", dossier, "-o", os.path.join(SORTIE, "icone.icns")], check=True)
-        shutil.rmtree(os.path.dirname(dossier))
+        icns(mac, "icone.icns")
+        icns(dessin_fichier(ombre=True), "fichier.icns")
     else:
-        print("icone.icns non régénérée : il faut macOS (iconutil).")
+        print("icone.icns et fichier.icns non régénérées : il faut macOS (iconutil).")
     print("Icônes écrites dans", SORTIE)
 
 
