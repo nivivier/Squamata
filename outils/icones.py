@@ -28,12 +28,13 @@ from PIL import Image
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SORTIE = os.path.join(RACINE, "squamata", "ressources")
 
-# Le serpent en « S » du logo, dessiné dans un carré de 32 × 32.
+# Le serpent en « S » du logo (avec sa langue fourchue), dessiné dans un carré de 32 × 32.
 SERPENT = """
+  <path d="M23.4 8.4l2.6-1.6M26 6.8l1.4-1.4M26 6.8l1.9.1"
+        fill="none" stroke="#ff6b6b" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M21.5 9.5c-1.6-1.4-3.6-2-5.6-2-3.4 0-5.9 1.9-5.9 4.6 0 5.7 11.8 3.1 11.8 8.3 0 2.6-2.5 4.1-5.8 4.1-2.3 0-4.4-.8-6-2.3"
-        fill="none" stroke="#ffffff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="21.6" cy="9.6" r="1.75" fill="#ffffff"/>
-  <circle cx="21.85" cy="9.35" r="0.75" fill="#0a6f91"/>
+        fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="20.4" cy="8.6" r="1.15" fill="#0a5f80"/>
 """
 
 
@@ -52,16 +53,13 @@ def dessin(marge, ombre):
     <linearGradient id="reflet" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <filter id="relief" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="0.35" stdDeviation="0.35" flood-color="#04394f" flood-opacity="0.35"/>
-    </filter>
     {filtre}
   </defs>
   <g {'filter="url(#ombre)"' if ombre else ''}>
     <rect x="{marge}" y="{marge}" width="{cote}" height="{cote}" rx="{rayon}" fill="url(#fond)"/>
     <rect x="{marge}" y="{marge}" width="{cote}" height="{cote}" rx="{rayon}" fill="url(#reflet)"/>
   </g>
-  <g transform="translate({marge} {marge}) scale({echelle})" filter="url(#relief)">{SERPENT}</g>
+  <g transform="translate({marge} {marge}) scale({echelle})">{SERPENT}</g>
 </svg>"""
 
 
