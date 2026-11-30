@@ -580,6 +580,7 @@ kbd {
 @keyframes apparition { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .carte-erreur .entete { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--danger); }
 .carte-erreur .entete strong { font-weight: 700; }
+.carte-erreur .entete .type-erreur { font-family: var(--police-code); font-size: 0.95em; font-weight: 700; }
 .carte-erreur .entete svg.icone { width: 17px; height: 17px; }
 .carte-erreur .lien-ligne {
   border: none;

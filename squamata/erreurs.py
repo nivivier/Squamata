@@ -802,8 +802,9 @@ def _cadre_eleve(exc, dossier):
 def expliquer(exc, fichier_principal):
     """Décrit une erreur en français.
 
-    Renvoie un dictionnaire : categorie, fichier, ligne, code, fonction,
-    explication, conseil, original (le message Python d'origine).
+    Renvoie un dictionnaire : type (nom Python de l'erreur, ex. SyntaxError),
+    categorie, fichier, ligne, code, fonction, explication, conseil,
+    original (le message Python d'origine).
     """
     fichier_principal = os.path.abspath(fichier_principal)
     dossier = os.path.dirname(fichier_principal)
@@ -836,6 +837,7 @@ def expliquer(exc, fichier_principal):
         original = "%s: %s" % (type(exc).__name__, exc) if str(exc) else type(exc).__name__
 
     return {
+        "type": type(exc).__name__,
         "categorie": _categorie(exc),
         "fichier": fichier,
         "ligne": ligne,

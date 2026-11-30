@@ -523,6 +523,16 @@ function carteErreur(info) {
   const entete = document.createElement("div");
   entete.className = "entete";
   entete.innerHTML = icone("alerte");
+  // Nom Python de l'erreur (ex. SyntaxError), puis sa traduction.
+  const nomType = info.type || (info.original || "").split(":")[0].trim();
+  if (/^[A-Za-z_][\w.]*$/.test(nomType)) {
+    const groupe = document.createElement("span");
+    const type = document.createElement("code");
+    type.className = "type-erreur";
+    type.textContent = nomType;
+    groupe.append(type, "\u00a0:");
+    entete.appendChild(groupe);
+  }
   const titre = document.createElement("strong");
   titre.textContent = info.categorie || "Erreur";
   entete.appendChild(titre);

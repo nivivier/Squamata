@@ -41,6 +41,12 @@ class TestErreurs(unittest.TestCase):
         self.assertEqual(err["ligne"], ligne, err)
         return err
 
+    def test_nom_python_de_l_erreur(self):
+        err = self.verifier("print('Bonjour'\n", 1, "parenthèse")
+        self.assertEqual(err["type"], "SyntaxError")
+        _, err = executer("x = 1 / 0\n")
+        self.assertEqual(err["type"], "ZeroDivisionError")
+
     def test_sortie_normale_et_input(self):
         sortie, err = executer("n = input('Nom ? ')\nprint('Bonjour', n, 'é')\n", entree="Léa\n")
         self.assertIsNone(err)
