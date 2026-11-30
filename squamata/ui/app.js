@@ -476,7 +476,6 @@ function majOnglets() {
 }
 
 /* État du fichier affiché à côté de son nom :
- *   « Pas encore enregistré » : fichier jamais enregistré qui contient du code ;
  *   « Modifié »               : changements depuis le dernier enregistrement ;
  *   « ✓ Enregistré »          : confirmation pendant 2 secondes après un enregistrement. */
 let minuteurEnregistre = null;
@@ -488,12 +487,11 @@ function majModification() {
   if (modifie) {
     clearTimeout(minuteurEnregistre);
     minuteurEnregistre = null;
+    // Fichier jamais enregistré : pas d'étiquette (l'onglet et le bouton Enregistrer le montrent).
     etiquette.className = "etiquette-fichier";
-    etiquette.textContent = actif.aUnFichier ? "Modifié" : "Pas encore enregistré";
-    etiquette.title = actif.aUnFichier
-      ? "Tes dernières modifications ne sont pas enregistrées."
-      : "Ce programme n'est enregistré dans aucun fichier.";
-    etiquette.hidden = false;
+    etiquette.textContent = "Modifié";
+    etiquette.title = "Tes dernières modifications ne sont pas enregistrées.";
+    etiquette.hidden = !actif.aUnFichier;
   } else if (!minuteurEnregistre) {
     etiquette.hidden = true;
   }

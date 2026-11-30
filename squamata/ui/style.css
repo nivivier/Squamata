@@ -257,9 +257,7 @@ body:not(.pret) { visibility: hidden; }
 .groupe-boutons {
   display: flex;
   gap: 2px;
-  padding-left: 10px;
   margin-left: 2px;
-  border-left: 1px solid var(--bordure);
 }
 
 #espace-travail { flex: 1; display: flex; min-height: 0; }
