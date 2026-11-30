@@ -25,6 +25,7 @@ Télécharger la dernière version pour son système :
 | Windows 10 / 11 | [Squamata-windows.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-windows.zip) |
 | macOS | [Squamata-macos.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-macos.zip) |
 | Linux | [Squamata-linux.tar.gz](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-linux.tar.gz) |
+| Site web (à héberger) | [Squamata-web.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-web.zip) — voir « Version web » plus bas |
 
 Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/Squamata/releases).
 Décompresser l'archive, puis :
@@ -38,7 +39,32 @@ Décompresser l'archive, puis :
 
 Ces avertissements viennent de l'absence de signature numérique payante. Ils n'apparaissent qu'une fois.
 
-## Développer
+## Version web
+
+La même interface, dans le navigateur : Python tourne sur l'ordinateur de l'élève grâce à
+[Pyodide](https://pyodide.org/) (Python compilé pour le web). Le serveur ne fait que livrer
+des fichiers : un **hébergement mutualisé** suffit, sans PHP ni base de données.
+
+**Installer sur un hébergement** : décompresser `Squamata-web.zip` et envoyer tout son contenu
+(y compris le fichier caché `.htaccess`) dans un dossier du site, par FTP par exemple.
+L'adresse du dossier ouvre directement Squamata.
+
+- Le fichier `.htaccess` (serveurs Apache, le cas de la plupart des mutualisés) ajoute deux
+  en-têtes indispensables à `input()` et au bouton Arrêter. Sur un autre serveur, il faut ajouter
+  ces en-têtes à toutes les réponses :
+  `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp`.
+  Sans eux, `sw.js` essaie de les ajouter lui-même (site en HTTPS obligatoire).
+- Le site doit être servi en **HTTPS** (ou `localhost`).
+- Premier chargement : environ 14 Mo (Python), ensuite gardé en cache par le navigateur.
+
+**Différences avec l'application** :
+
+- pas de `turtle` ni de `tkinter` (un message l'explique à l'élève) ;
+- Ouvrir / Enregistrer : vraies fenêtres de fichiers dans Chrome et Edge ; dans Firefox et Safari,
+  Ouvrir importe un fichier et Enregistrer le télécharge ;
+- le programme en cours est gardé dans le navigateur : recharger la page ne le perd pas ;
+- certains raccourcis du navigateur ne peuvent pas être remplacés (ex. Ctrl/Cmd+N ouvre une fenêtre).
+
 
 Il faut Python 3.10 ou plus récent.
 
@@ -49,6 +75,9 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover tests # lancer les tests
 .venv/bin/python outils/apercu.py           # voir l'interface dans un navigateur (http://localhost:8765)
 ```
+
+Version web : `.venv/bin/python outils/construire_web.py --servir` construit `dist/web/` et l'ouvre sur
+http://localhost:8766 (sans `--servir`, produit seulement `dist/web/` et `dist/Squamata-web.zip`).
 
 `outils/apercu.py` remplace Python par une fausse API : pratique pour retoucher le style sans relancer l'application.
 Avec `SQUAMATA_DEBUG=1`, l'application ouvre les outils de développement du moteur web.
@@ -68,6 +97,8 @@ Avec `SQUAMATA_DEBUG=1`, l'application ouvre les outils de développement du mot
 | `squamata/erreurs.py` | **Traduction des erreurs en français** |
 | `squamata/parametres.py` | Lecture et écriture des réglages |
 | `squamata/ressources/` | Icônes de l'application (.icns, .ico, .png), générées par `outils/icones.py` |
+| `web/` | Version web : `api-web.js` (remplace `interface.py`), `worker.js` et `execution_web.py` (exécution avec Pyodide), `sw.js`, `.htaccess` |
+| `outils/construire_web.py` | Assemble la version web dans `dist/web/` (télécharge et vérifie Pyodide) |
 | `interface_src/` | Sert uniquement à mettre à jour CodeMirror (`npm install && npm run build`) |
 
 ### Améliorer un message d'erreur

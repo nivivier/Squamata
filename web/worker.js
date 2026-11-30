@@ -1,0 +1,107 @@
+/* Squamata (version web) — exécution des programmes Python dans un « worker ».
+ *
+ * Le worker tourne à côté de la page : un programme long ou une boucle infinie
+ * ne fige pas l'interface. Python vient de Pyodide (dossier pyodide/).
+ *
+ * Mémoire partagée avec la page (si le navigateur l'autorise, voir api-web.js) :
+ *   controle[0] : état de la saisie (0 = rien, 1 = réponse prête, 2 = arrêt demandé)
+ *   controle[1] : longueur de la réponse (en octets, dans « donnees »)
+ *   controle[2] : nombre de paquets de texte envoyés mais pas encore affichés
+ *   interruption[0] = 2 : demande à Python de s'arrêter (KeyboardInterrupt)
+ */
+import { loadPyodide } from "./pyodide/pyodide.mjs";
+
+const INTERVALLE_ENVOI = 30;      // ms entre deux paquets de texte
+const TAILLE_MAX_PAQUET = 20000;  // caractères
+const PAQUETS_EN_ATTENTE_MAX = 3; // au-delà, Python attend que la page ait affiché
+
+let pyodide = null;
+let executer = null;
+let controle = null, donnees = null;
+let tampon = "", dernierEnvoi = 0;
+const decodeur = new TextDecoder();
+
+function envoyerTexte() {
+  if (!tampon) return;
+  if (controle) {
+    // La page n'affiche pas aussi vite qu'une boucle peut écrire : on attend un peu.
+    while (Atomics.load(controle, 2) >= PAQUETS_EN_ATTENTE_MAX) {
+      Atomics.wait(controle, 2, Atomics.load(controle, 2), 50);
+      if (Atomics.load(controle, 0) === 2) break;
+    }
+    Atomics.add(controle, 2, 1);
+  }
+  postMessage({ type: "texte", texte: tampon });
+  tampon = "";
+  dernierEnvoi = Date.now();
+}
+
+function ecrire(texte) {
+  tampon += texte;
+  if (tampon.length >= TAILLE_MAX_PAQUET || Date.now() - dernierEnvoi >= INTERVALLE_ENVOI) envoyerTexte();
+}
+
+function lireLigne() {
+  envoyerTexte();
+  if (!controle) {
+    postMessage({ type: "sansSaisie" });
+    return undefined; // devient None en Python (null deviendrait « jsnull »)
+  }
+  postMessage({ type: "attente" });
+  Atomics.wait(controle, 0, 0);
+  const etat = Atomics.load(controle, 0);
+  const longueur = Atomics.load(controle, 1);
+  Atomics.store(controle, 0, 0);
+  if (etat === 2) return undefined; // « Arrêter » : None en Python
+  return decodeur.decode(donnees.slice(0, longueur));
+}
+
+async function demarrer(message) {
+  if (message.partage) {
+    controle = new Int32Array(message.partage.controle);
+    donnees = new Uint8Array(message.partage.donnees);
+  }
+  pyodide = await loadPyodide({ indexURL: new URL("./pyodide/", import.meta.url).href });
+  if (message.partage) pyodide.setInterruptBuffer(new Uint8Array(message.partage.interruption));
+  pyodide.setStdout({ write: (o) => { ecrire(decodeur.decode(o)); return o.length; } });
+  pyodide.setStderr({ write: (o) => { ecrire(decodeur.decode(o)); return o.length; } });
+
+  // Les fichiers Python de Squamata (dont les explications d'erreur) vont sur le disque virtuel.
+  const FS = pyodide.FS;
+  FS.mkdirTree("/home/pyodide/squamata");
+  for (const [chemin, nom] of [["python/squamata/__init__.py", "squamata/__init__.py"],
+                               ["python/squamata/erreurs.py", "squamata/erreurs.py"],
+                               ["python/execution_web.py", "execution_web.py"]]) {
+    const texte = await (await fetch(new URL(chemin, import.meta.url))).text();
+    FS.writeFile("/home/pyodide/" + nom, texte);
+  }
+  pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+  executer = pyodide.pyimport("execution_web").executer;
+  // Prépare les explications d'erreur dès maintenant (première erreur plus rapide).
+  pyodide.runPython("import squamata.erreurs");
+  postMessage({ type: "pret", python: pyodide.runPython("import sys; sys.version.split()[0]") });
+}
+
+function lancer(message) {
+  tampon = "";
+  dernierEnvoi = Date.now();
+  let code = 1;
+  try {
+    code = executer(message.source, message.nom, ecrire, lireLigne,
+                    (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info) }); });
+  } catch (e) {
+    ecrire("\n" + String(e) + "\n");
+  }
+  envoyerTexte();
+  postMessage({ type: "fin", code });
+}
+
+onmessage = async (e) => {
+  const message = e.data;
+  try {
+    if (message.type === "init") await demarrer(message);
+    else if (message.type === "executer") lancer(message);
+  } catch (err) {
+    postMessage({ type: "echec", message: String(err && err.message || err) });
+  }
+};

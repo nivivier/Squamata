@@ -1,0 +1,160 @@
+"""Construit la version web de Squamata (Python dans le navigateur, grâce à Pyodide).
+
+    .venv/bin/python outils/construire_web.py            construit dist/web/ et dist/Squamata-web.zip
+    .venv/bin/python outils/construire_web.py --servir   construit puis ouvre http://localhost:8766
+
+Le résultat est un site statique : il suffit de copier le contenu de dist/web/
+sur n'importe quel hébergement (mutualisé, GitHub Pages…), sans PHP ni base de données.
+
+Ce qui est assemblé :
+  - l'interface de l'application (squamata/ui/), sans modification ;
+  - web/api-web.js, qui remplace la partie Python de l'application ;
+  - web/worker.js et web/execution_web.py, qui exécutent le programme de l'élève ;
+  - squamata/erreurs.py, les mêmes explications d'erreur que l'application ;
+  - Pyodide (Python compilé pour le navigateur), téléchargé une seule fois puis gardé
+    dans build/ : les empreintes SHA-256 ci-dessous garantissent qu'il n'a pas été modifié.
+"""
+
+import builtins
+import hashlib
+import http.server
+import json
+import keyword
+import os
+import shutil
+import sys
+import urllib.request
+import zipfile
+
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, RACINE)
+from squamata import VERSION  # noqa: E402
+
+SOURCE_WEB = os.path.join(RACINE, "web")
+SOURCE_UI = os.path.join(RACINE, "squamata", "ui")
+SORTIE = os.path.join(RACINE, "dist", "web")
+ARCHIVE = os.path.join(RACINE, "dist", "Squamata-web.zip")
+
+# Pour changer de version de Pyodide : modifier PYODIDE_VERSION, supprimer les
+# empreintes, lancer le script (il affiche les nouvelles), puis les recopier ici.
+PYODIDE_VERSION = "314.0.8"
+PYODIDE_URL = "https://cdn.jsdelivr.net/npm/pyodide@%s/" % PYODIDE_VERSION
+PYODIDE_FICHIERS = {
+    "pyodide.mjs": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70",
+    "pyodide.asm.mjs": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+    "pyodide.asm.wasm": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+    "python_stdlib.zip": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+    "pyodide-lock.json": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
+}
+CACHE_PYODIDE = os.path.join(RACINE, "build", "pyodide-" + PYODIDE_VERSION)
+
+# Modules absents du navigateur : pas proposés par l'auto-complétion.
+ABSENTS_WEB = {"turtle", "tkinter", "turtledemo", "idlelib", "_tkinter", "curses", "readline",
+               "multiprocessing", "subprocess", "venv", "ensurepip", "dbm", "sqlite3", "ssl"}
+
+PORT = int(os.environ.get("PORT", "8766"))
+
+
+def _empreinte(chemin):
+    h = hashlib.sha256()
+    with open(chemin, "rb") as f:
+        for bloc in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloc)
+    return h.hexdigest()
+
+
+def preparer_pyodide():
+    os.makedirs(CACHE_PYODIDE, exist_ok=True)
+    for nom, attendu in PYODIDE_FICHIERS.items():
+        chemin = os.path.join(CACHE_PYODIDE, nom)
+        if not os.path.exists(chemin) or (attendu and _empreinte(chemin) != attendu):
+            print("Téléchargement de Pyodide :", nom)
+            urllib.request.urlretrieve(PYODIDE_URL + nom, chemin)
+        obtenu = _empreinte(chemin)
+        if attendu and obtenu != attendu:
+            os.remove(chemin)
+            sys.exit("Empreinte inattendue pour %s : fichier refusé." % nom)
+        if not attendu:
+            print('    "%s": "%s",' % (nom, obtenu))
+    return CACHE_PYODIDE
+
+
+def infos_python():
+    """Ce que l'auto-complétion doit connaître (mots-clés, fonctions, modules)."""
+    from squamata.interface import _contenu_modules
+
+    with open(os.path.join(CACHE_PYODIDE, "pyodide-lock.json"), encoding="utf-8") as f:
+        version_python = json.load(f)["info"]["python"]
+    modules = {n: m for n, m in _contenu_modules().items() if n not in ABSENTS_WEB}
+    return {
+        "version": VERSION + " web",
+        "python": version_python,
+        "motsCles": [k for k in keyword.kwlist if not k.startswith("_")],
+        "fonctions": sorted(n for n in dir(builtins) if not n.startswith("_") and n not in keyword.kwlist),
+        "modules": modules,
+        "modulesStandards": sorted(n for n in sys.stdlib_module_names
+                                   if not n.startswith("_") and n not in ABSENTS_WEB),
+    }
+
+
+def construire():
+    dossier_pyodide = preparer_pyodide()
+    if os.path.exists(SORTIE):
+        shutil.rmtree(SORTIE)
+    shutil.copytree(SOURCE_UI, SORTIE)
+
+    # La page de l'application, avec l'API web chargée avant l'interface.
+    page_chemin = os.path.join(SORTIE, "index.html")
+    with open(page_chemin, encoding="utf-8") as f:
+        page = f.read()
+    balise = '<script src="app.js"></script>'
+    if balise not in page:
+        sys.exit("index.html : balise %s introuvable." % balise)
+    page = page.replace(balise, '<script src="api-web.js"></script>\n  ' + balise)
+    with open(page_chemin, "w", encoding="utf-8") as f:
+        f.write(page)
+
+    for nom in ("api-web.js", "worker.js", "sw.js", ".htaccess"):
+        shutil.copy2(os.path.join(SOURCE_WEB, nom), SORTIE)
+    os.makedirs(os.path.join(SORTIE, "python", "squamata"))
+    shutil.copy2(os.path.join(SOURCE_WEB, "execution_web.py"), os.path.join(SORTIE, "python"))
+    for nom in ("__init__.py", "erreurs.py"):
+        shutil.copy2(os.path.join(RACINE, "squamata", nom), os.path.join(SORTIE, "python", "squamata"))
+    shutil.copytree(dossier_pyodide, os.path.join(SORTIE, "pyodide"))
+
+    with open(os.path.join(SORTIE, "infos-python.json"), "w", encoding="utf-8") as f:
+        json.dump(infos_python(), f, ensure_ascii=False)
+
+    with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED) as z:
+        for dossier, _, fichiers in os.walk(SORTIE):
+            for nom in fichiers:
+                chemin = os.path.join(dossier, nom)
+                z.write(chemin, os.path.relpath(chemin, SORTIE))
+    taille = sum(os.path.getsize(os.path.join(d, n)) for d, _, fs in os.walk(SORTIE) for n in fs)
+    print("Version web construite : %s (%.1f Mo), archive %s"
+          % (os.path.relpath(SORTIE, RACINE), taille / 1e6, os.path.relpath(ARCHIVE, RACINE)))
+
+
+class Serveur(http.server.SimpleHTTPRequestHandler):
+    """Comme un hébergement Apache avec le .htaccess (SANS_ENTETES=1 pour tester sw.js)."""
+
+    extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map,
+                          **{".mjs": "text/javascript", ".wasm": "application/wasm", ".py": "text/plain"})
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=SORTIE, **kwargs)
+
+    def end_headers(self):
+        if not os.environ.get("SANS_ENTETES"):
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        if "/pyodide/" not in self.path:
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+if __name__ == "__main__":
+    construire()
+    if "--servir" in sys.argv:
+        print("Version web : http://localhost:%d" % PORT)
+        http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Serveur).serve_forever()

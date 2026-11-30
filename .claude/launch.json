@@ -4,8 +4,19 @@
     {
       "name": "apercu-interface",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["outils/apercu.py"],
+      "runtimeArgs": [
+        "outils/apercu.py"
+      ],
       "port": 8765
+    },
+    {
+      "name": "version-web",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": [
+        "outils/construire_web.py",
+        "--servir"
+      ],
+      "port": 8766
     }
   ]
 }

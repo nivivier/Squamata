@@ -877,7 +877,7 @@ async function demarrer() {
   creerEditeur();
   if (infos.fichier && infos.fichier.erreur) notifier(infos.fichier.erreur, "erreur");
   else if (infos.fichier) {
-    aUnFichier = true;
+    aUnFichier = infos.fichier.aUnFichier !== false; // false : brouillon de la version web
     $("#nom-fichier").textContent = infos.fichier.nom;
     definirContenu(infos.fichier.contenu);
   }
@@ -885,7 +885,8 @@ async function demarrer() {
   vue.focus();
 }
 
-window.squamata = { recevoir, demanderFermeture };
+// contenu : utilisé par la version web pour garder un brouillon dans le navigateur.
+window.squamata = { recevoir, demanderFermeture, contenu };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });
