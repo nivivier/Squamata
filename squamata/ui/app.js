@@ -228,10 +228,31 @@ const themeEditeur = EditorView.theme({
   ".cm-completionIcon": { opacity: "0.75", width: "1.2em", paddingRight: "0.4em" },
   ".cm-panels": { backgroundColor: "var(--fond-barre)", color: "var(--texte)", borderColor: "var(--bordure)" },
   ".cm-panels-bottom": { borderTop: "1px solid var(--bordure)" },
-  ".cm-panel.cm-search": { fontFamily: "var(--police-ui)", padding: "8px 12px" },
-  ".cm-panel.cm-search input, .cm-panel.cm-search button": { fontFamily: "var(--police-ui)", borderRadius: "var(--rayon-petit)" },
+  // Rechercher / remplacer : deux lignes alignées (grille), tailles et marges de l'interface
+  // (CodeMirror met par défaut un texte à 70 % et des champs de 17 px de haut).
+  ".cm-panel.cm-search": {
+    fontFamily: "var(--police-ui)", padding: "10px 52px 10px 18px",
+    display: "grid", gridTemplateColumns: "minmax(140px, 260px) repeat(3, auto)",
+    justifyContent: "start", alignItems: "center", gap: "8px",
+  },
+  ".cm-panel.cm-search input, .cm-panel.cm-search button": {
+    fontFamily: "var(--police-ui)", fontSize: "13px", height: "28px", margin: "0",
+    borderRadius: "var(--rayon-petit)", boxSizing: "border-box",
+  },
+  ".cm-panel.cm-search .cm-textfield": { width: "100%", padding: "0 9px" },
+  ".cm-panel.cm-search .cm-button": { padding: "0 12px", whiteSpace: "nowrap" },
+  ".cm-panel.cm-search .cm-button:hover": { backgroundColor: "var(--fond-survol)" },
+  ".cm-panel.cm-search [name=replace], .cm-panel.cm-search [name=replaceAll]": { gridRow: "2" },
+  ".cm-panel.cm-search input[name=replace]": { gridColumn: "1" },
   // Recherche simplifiée : pas d'options « casse », « expression régulière », « mot entier ».
-  ".cm-panel.cm-search label": { display: "none" },
+  ".cm-panel.cm-search label, .cm-panel.cm-search br": { display: "none" },
+  // Croix de fermeture : centrée en hauteur, à 16 px du bord droit (comme les icônes de la console).
+  ".cm-panel.cm-search [name=close]": {
+    top: "50%", right: "16px", transform: "translateY(-50%)", width: "28px", height: "28px",
+    padding: "0", fontSize: "20px", lineHeight: "1", color: "var(--texte-doux)",
+    borderRadius: "var(--rayon-petit)", cursor: "default",
+  },
+  ".cm-panel.cm-search [name=close]:hover": { backgroundColor: "var(--fond-survol)", color: "var(--texte)" },
   ".cm-textfield": { backgroundColor: "var(--fond-champ)", border: "1px solid var(--bordure-forte)", color: "var(--texte)" },
   ".cm-button": { backgroundImage: "none", backgroundColor: "var(--fond-champ)", border: "1px solid var(--bordure-forte)", color: "var(--texte)" },
   ".cm-searchMatch": { backgroundColor: "rgba(250, 200, 0, 0.3)" },

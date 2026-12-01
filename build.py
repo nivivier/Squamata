@@ -75,6 +75,25 @@ def franciser_mac(app):
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", app], check=True)
 
 
+# Windows : .NET Framework (utilisé par pywebview via pythonnet) refuse de charger
+# Python.Runtime.dll quand l'application est sur un lecteur réseau (fréquent dans les
+# établissements) ou vient d'un zip téléchargé et non « débloqué ». Erreur obtenue :
+# « Failed to resolve Python.Runtime.Loader.Initialize ». Ce fichier, lu par .NET au
+# démarrage de Squamata.exe, l'autorise pour les DLL de l'application.
+CONFIG_DOTNET = """<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <runtime>
+    <loadFromRemoteSources enabled="true"/>
+  </runtime>
+</configuration>
+"""
+
+
+def config_dotnet_windows(dossier):
+    with open(os.path.join(dossier, "Squamata.exe.config"), "w", encoding="utf-8") as f:
+        f.write(CONFIG_DOTNET)
+
+
 def main():
     commande = [
         sys.executable, "-m", "PyInstaller", "main.py",
@@ -98,6 +117,8 @@ def main():
     subprocess.run(commande, check=True)
     if sys.platform == "darwin":
         franciser_mac(os.path.join("dist", "Squamata.app"))
+    elif sys.platform == "win32":
+        config_dotnet_windows(os.path.join("dist", "Squamata"))
     print("Terminé : voir le dossier dist/")
 
 
