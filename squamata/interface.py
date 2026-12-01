@@ -40,7 +40,23 @@ MODULES_CONNUS = (
 )
 
 
+# Contenu des modules, calculé à la construction de l'application (voir build.py) :
+# au démarrage, on évite ainsi d'importer turtle, tkinter… (lent depuis un lecteur réseau).
+FICHIER_MODULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules.json")
+
+
 def _contenu_modules():
+    try:
+        with open(FICHIER_MODULES, encoding="utf-8") as f:
+            precalcule = json.load(f)
+        if precalcule.get("python") == sys.version.split()[0]:
+            return precalcule["modules"]
+    except (OSError, ValueError, AttributeError, KeyError):
+        pass  # lancé depuis le code source : on calcule
+    return calculer_contenu_modules()
+
+
+def calculer_contenu_modules():
     import importlib
 
     resultat = {}

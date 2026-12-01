@@ -279,6 +279,13 @@ def _expliquer_syntaxe(exc, lignes):
     if "maybe you meant '=='" in m or ("cannot assign to" in m and "==" in m):
         return ("Le signe = sert à donner une valeur à une variable, pas à comparer.",
                 "Pour comparer deux valeurs, utilise == (par exemple : if x == 3:).", None)
+    # « else » ne prend jamais de condition (avant « expected ':' », que Python donne aussi ici).
+    if re.match(r"else\s+if\b", code):
+        return ("« else if » n'existe pas en Python.", "Écris « elif » à la place.", None)
+    if re.match(r"else\b\s*[^\s:]", code):
+        return ("else ne prend pas de condition : il s'applique dans tous les autres cas.",
+                "Pour tester une autre condition, écris elif (par exemple : elif x == 1:). "
+                "Sinon, écris simplement else: sans rien entre else et les deux-points.", None)
     if "expected ':'" in m:
         return ("Il manque les deux-points « : » à la fin de cette ligne.",
                 "Les lignes qui commencent par if, elif, else, for, while, def ou class "
@@ -315,8 +322,6 @@ def _expliquer_syntaxe(exc, lignes):
         return ("%s ouverte à la ligne %d n'est jamais fermée." % (NOMS_PARENTHESES[trouve[0]], trouve[1]),
                 "Ajoute le symbole fermant (%s) à la fin de l'instruction." % PARENTHESES[trouve[0]],
                 trouve[1])
-    if re.match(r"else\s+if\b", code):
-        return ("« else if » n'existe pas en Python.", "Écris « elif » à la place.", None)
     if re.match(r"(if|elif|while)\b", code) and re.search(r"(?<![=!<>])=(?!=)", code):
         return ("Le signe = sert à donner une valeur à une variable, pas à comparer.",
                 "Pour comparer deux valeurs, utilise == (par exemple : if x == 3:).", None)

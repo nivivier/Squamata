@@ -13,6 +13,11 @@ import sys
 
 
 def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ("--executer", "--reserve"):
+        # Windows, depuis un lecteur réseau : relance depuis une copie sur le poste.
+        from squamata.copie_locale import relancer_si_besoin
+
+        relancer_si_besoin()
     if len(sys.argv) >= 3 and sys.argv[1] == "--executer":
         from squamata.execution_eleve import executer_fichier
 

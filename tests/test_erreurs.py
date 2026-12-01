@@ -41,6 +41,13 @@ class TestErreurs(unittest.TestCase):
         self.assertEqual(err["ligne"], ligne, err)
         return err
 
+    def test_else_avec_condition(self):
+        # Pas « il manque les deux-points » : else ne prend pas de condition.
+        for ligne in ("else x == 1:", "else x == 1"):
+            err = self.verifier("x = 1\nif x == 2:\n    print(1)\n%s\n    print(2)\n" % ligne,
+                                4, "else ne prend pas de condition", "elif")
+            self.assertNotIn("deux-points « : » à la fin", err["explication"])
+
     def test_nom_python_de_l_erreur(self):
         err = self.verifier("print('Bonjour'\n", 1, "parenthèse")
         self.assertEqual(err["type"], "SyntaxError")
@@ -81,7 +88,7 @@ class TestErreurs(unittest.TestCase):
         self.verifier("print 'bonjour'\n", 1, "parenthèses")
 
     def test_else_if(self):
-        self.verifier("x = 1\nif x:\n    pass\nelse if x:\n    pass\n", 4, "elif")
+        self.verifier("x = 1\nif x:\n    pass\nelse if x:\n    pass\n", 4, "« else if » n'existe pas", "elif")
 
     # --- exécution ---
     def test_nom_inconnu_suggestion(self):

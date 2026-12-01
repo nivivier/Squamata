@@ -94,7 +94,35 @@ def config_dotnet_windows(dossier):
         f.write(CONFIG_DOTNET)
 
 
+def precalculer_modules():
+    """Contenu des modules pour l'auto-complétion, calculé une fois pour toutes (voir interface.py)."""
+    import json
+
+    from squamata.interface import calculer_contenu_modules
+
+    chemin = os.path.join("build", "modules.json")
+    os.makedirs("build", exist_ok=True)
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump({"python": sys.version.split()[0], "modules": calculer_contenu_modules()}, f)
+    return chemin
+
+
+def ecrire_identifiant():
+    """Identifiant unique de cette construction (voir squamata/copie_locale.py)."""
+    import uuid
+
+    from squamata import VERSION
+
+    chemin = os.path.join("build", "identifiant.txt")
+    os.makedirs("build", exist_ok=True)
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write("%s-%s" % (VERSION, uuid.uuid4().hex[:12]))
+    return chemin
+
+
 def main():
+    modules = precalculer_modules()
+    identifiant = ecrire_identifiant()
     commande = [
         sys.executable, "-m", "PyInstaller", "main.py",
         "--name", "Squamata",
@@ -108,6 +136,8 @@ def main():
         "--add-data", os.path.join("squamata", "ressources") + os.pathsep + os.path.join("squamata", "ressources"),
         # l'interface (HTML, CSS, JS, CodeMirror, polices)
         "--add-data", os.path.join("squamata", "ui") + os.pathsep + os.path.join("squamata", "ui"),
+        "--add-data", modules + os.pathsep + "squamata",
+        "--add-data", identifiant + os.pathsep + "squamata",
         "--collect-all", "webview",
     ]
     commande += options_modules_standards()

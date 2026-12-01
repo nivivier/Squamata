@@ -215,6 +215,10 @@ body {
   color: var(--texte);
   font-family: var(--police-ui);
   font-size: 13px;
+  /* Pas de ligatures : JetBrains Mono dessine sinon == , != , <= , -> en un seul signe.
+     Pour un élève, chaque caractère tapé doit rester visible (== : deux signes =). */
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
