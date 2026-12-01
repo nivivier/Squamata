@@ -10,8 +10,6 @@ Windows ne permet pas à un programme de se choisir lui-même comme application 
 défaut : c'est toujours l'élève (ou l'enseignant) qui fait ce choix.
 
 Seulement pour l'application construite (Squamata.exe), pas pour « python main.py ».
-Depuis un lecteur réseau, c'est le Squamata.exe du réseau qui est enregistré (voir
-copie_locale.py).
 """
 
 import os
@@ -33,22 +31,10 @@ def enregistrer():
 def _enregistrer():
     import winreg
 
-    from squamata.copie_locale import lanceur
-
     exe = os.path.abspath(sys.executable)
     icone = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ressources", "fichier.ico")
     if not os.path.exists(icone):
         return
-    if lanceur():
-        # Lancé depuis la copie locale (voir copie_locale.py) : cette copie change à chaque
-        # mise à jour. Les .py s'ouvrent donc avec le Squamata.exe du réseau, et l'icône
-        # est gardée à un endroit stable du poste.
-        exe = lanceur()
-        stable = os.path.join(os.environ["LOCALAPPDATA"], "Squamata", "fichier.ico")
-        import shutil
-
-        shutil.copyfile(icone, stable)
-        icone = stable
     commande = '"%s" "%%1"' % exe
     cles = {
         # Type de fichier « Programme Python (Squamata) » avec son icône.

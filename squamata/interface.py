@@ -31,6 +31,7 @@ TYPES_FICHIERS = ("Programmes Python (*.py)", "Tous les fichiers (*.*)")
 INTERVALLE_ENVOI = 0.03        # secondes entre deux envois de sortie à l'interface
 MAX_CARACTERES_PAR_ENVOI = 50000
 TAILLE_MAX_FICHIER = 2 * 1024 * 1024   # octets : bien plus qu'un programme d'élève
+DELAI_RESERVE = 3          # s : voir demarrer()
 
 # Modules dont l'auto-complétion connaît le contenu (après « math. » par exemple).
 MODULES_CONNUS = (
@@ -119,7 +120,9 @@ class Api:
 
     def demarrer(self):
         """Appelée par l'interface quand elle est prête."""
-        self._executeur.preparer_reserve()  # la fenêtre est prête : on prépare la première exécution
+        # On prépare la première exécution, un peu après : depuis un lecteur réseau, lancer un
+        # second Squamata tout de suite ralentirait la fin du démarrage de l'interface.
+        self._executeur.preparer_reserve(delai=DELAI_RESERVE)
         fichier = None
         if self._fichier_initial:
             fichier = self._ouvrir_chemin(self._fichier_initial)
@@ -367,6 +370,26 @@ def _cmd_w_pour_les_onglets():
     hote.keyDown_ = objc.selector(keyDown_, selector=b"keyDown:", signature=b"v@:@")
 
 
+def _options_navigateur():
+    """Windows : WebView2 garde son profil d'un lancement à l'autre, ce qui accélère
+    nettement le démarrage (en mode privé, il recrée un profil vide à chaque fois).
+    Le profil ne contient rien d'utile à l'élève : réglages et fichiers sont gérés par Python."""
+    if sys.platform != "win32" or not os.environ.get("LOCALAPPDATA"):
+        return {"private_mode": True}
+    import socket
+
+    # Hors mode privé, pywebview utilise un port fixe : deux Squamata ouverts
+    # (ou deux élèves sur la même machine) se gêneraient. On prend un port libre.
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    return {
+        "private_mode": False,
+        "storage_path": os.path.join(os.environ["LOCALAPPDATA"], "Squamata", "WebView2"),
+        "http_port": port,
+    }
+
+
 def lancer(fichier=None):
     api = Api(fichier)
     api._preparer_modules()
@@ -392,7 +415,7 @@ def lancer(fichier=None):
         _cmd_w_pour_les_onglets()
     clic_droit.activer()
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
-    webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), private_mode=True, icon=icone)
+    webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, **_options_navigateur())
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans
     # cette sortie immédiate, Python les attendrait indéfiniment et l'application resterait

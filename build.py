@@ -107,22 +107,8 @@ def precalculer_modules():
     return chemin
 
 
-def ecrire_identifiant():
-    """Identifiant unique de cette construction (voir squamata/copie_locale.py)."""
-    import uuid
-
-    from squamata import VERSION
-
-    chemin = os.path.join("build", "identifiant.txt")
-    os.makedirs("build", exist_ok=True)
-    with open(chemin, "w", encoding="utf-8") as f:
-        f.write("%s-%s" % (VERSION, uuid.uuid4().hex[:12]))
-    return chemin
-
-
 def main():
     modules = precalculer_modules()
-    identifiant = ecrire_identifiant()
     commande = [
         sys.executable, "-m", "PyInstaller", "main.py",
         "--name", "Squamata",
@@ -137,7 +123,6 @@ def main():
         # l'interface (HTML, CSS, JS, CodeMirror, polices)
         "--add-data", os.path.join("squamata", "ui") + os.pathsep + os.path.join("squamata", "ui"),
         "--add-data", modules + os.pathsep + "squamata",
-        "--add-data", identifiant + os.pathsep + "squamata",
         "--collect-all", "webview",
     ]
     commande += options_modules_standards()

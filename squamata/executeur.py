@@ -91,6 +91,7 @@ class Executeur:
         # Processus démarré à l'avance, qui attend le prochain programme (voir
         # execution_eleve.attendre_puis_executer) : l'exécution démarre sans délai.
         self._utiliser_reserve = reserve
+        self._ferme = False
         self._reserve = None
         self._verrou = threading.Lock()
 
@@ -98,13 +99,17 @@ class Executeur:
     def en_cours(self):
         return self.processus is not None and self.processus.poll() is None
 
-    def preparer_reserve(self):
-        """Démarre (en arrière-plan) un processus prêt pour la prochaine exécution."""
+    def preparer_reserve(self, delai=0):
+        """Démarre (en arrière-plan, après delai secondes) un processus prêt pour la prochaine exécution."""
         if self._utiliser_reserve:
-            threading.Thread(target=self._remplir_reserve, daemon=True).start()
+            minuteur = threading.Timer(delai, self._remplir_reserve)
+            minuteur.daemon = True
+            minuteur.start()
 
     def _remplir_reserve(self):
         with self._verrou:
+            if self._ferme:
+                return
             if self._reserve is not None and self._reserve.poll() is None:
                 return
             try:
@@ -130,6 +135,7 @@ class Executeur:
         """À la fermeture de l'éditeur : arrête le programme et la réserve."""
         self.arreter()
         with self._verrou:
+            self._ferme = True  # un minuteur de preparer_reserve ne relancera plus rien
             processus, self._reserve = self._reserve, None
         if processus is not None:
             _tuer_avec_descendants(processus)

@@ -76,6 +76,15 @@ class TestExecuteur(unittest.TestCase):
         self.assertEqual(texte, "True\n? é ok\n")
         self.assertEqual(evs[-1], ("fin", 0))
 
+    def test_reserve_differee_annulee_a_la_fermeture(self):
+        """Fermé avant la fin du délai : aucune réserve n'est lancée."""
+        ex = self.executeur()
+        ex.preparer_reserve(delai=0.3)
+        self.assertIsNone(ex._reserve)  # pas encore lancée
+        ex.fermer()
+        time.sleep(0.6)
+        self.assertIsNone(ex._reserve)
+
     def test_marqueur_coupe_en_morceaux(self):
         q = queue.Queue()
         reste = Executeur._extraire('avant\x1e{"ligne": ', q)
