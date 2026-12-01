@@ -82,12 +82,28 @@ class Api:
         self._fichiers = set()            # fichiers ouverts ou enregistrés (voir _connu)   # créé au premier programme exécuté sans fichier
         self._reglages = parametres.charger()
         self._fichier_initial = fichier_initial
+        self._modules = None              # voir _preparer_modules
 
     # ------------------------------------------------------------------
     # Démarrage
     # ------------------------------------------------------------------
+    def _preparer_modules(self):
+        """Liste le contenu des modules (auto-complétion) pendant que la fenêtre se charge."""
+        resultat = {}
+        fil = threading.Thread(target=lambda: resultat.update(_contenu_modules()), daemon=True)
+        fil.start()
+        self._modules = (fil, resultat)
+
+    def _modules_connus(self):
+        if self._modules is None:
+            return _contenu_modules()
+        fil, resultat = self._modules
+        fil.join()
+        return resultat
+
     def demarrer(self):
         """Appelée par l'interface quand elle est prête."""
+        self._executeur.preparer_reserve()  # la fenêtre est prête : on prépare la première exécution
         fichier = None
         if self._fichier_initial:
             fichier = self._ouvrir_chemin(self._fichier_initial)
@@ -99,7 +115,7 @@ class Api:
             "motsCles": [k for k in keyword.kwlist if not k.startswith("_")],
             "fonctions": sorted(n for n in dir(builtins) if not n.startswith("_")
                                 and n not in keyword.kwlist),
-            "modules": _contenu_modules(),
+            "modules": self._modules_connus(),
             "modulesStandards": sorted(n for n in getattr(sys, "stdlib_module_names", MODULES_CONNUS)
                                        if not n.startswith("_")),
             "fichier": fichier,
@@ -337,6 +353,7 @@ def _cmd_w_pour_les_onglets():
 
 def lancer(fichier=None):
     api = Api(fichier)
+    api._preparer_modules()
     reglages = api._reglages
     sombre = reglages.get("theme") == "sombre"
     fenetre = webview.create_window(
@@ -364,7 +381,7 @@ def lancer(fichier=None):
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans
     # cette sortie immédiate, Python les attendrait indéfiniment et l'application resterait
     # bloquée. Les réglages et fichiers sont déjà écrits à ce stade.
-    api._executeur.arreter()
+    api._executeur.fermer()
     if api._dossier_temporaire:
         shutil.rmtree(api._dossier_temporaire, ignore_errors=True)
     if sys.stdout:  # absent dans l'application autonome sans terminal

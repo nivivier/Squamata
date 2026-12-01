@@ -23,12 +23,38 @@ from squamata.execution_eleve import MARQUEUR
 TAILLE_FILE = 100
 
 
-def commande_execution(chemin):
-    """Commande qui relance Squamata en mode « exécution d'un fichier »."""
+def _commande(*arguments):
+    """Commande qui relance Squamata dans un mode d'exécution (voir main.py)."""
     if getattr(sys, "frozen", False):  # application compilée (PyInstaller)
-        return [sys.executable, "--executer", chemin]
+        return [sys.executable, *arguments]
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return [sys.executable, os.path.join(racine, "main.py"), "--executer", chemin]
+    return [sys.executable, os.path.join(racine, "main.py"), *arguments]
+
+
+def commande_execution(chemin):
+    """Commande qui exécute directement un fichier (sans passer par la réserve)."""
+    return _commande("--executer", chemin)
+
+
+def _lancer_processus(commande, dossier):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    options = {}
+    if sys.platform == "win32":
+        options["creationflags"] = subprocess.CREATE_NO_WINDOW
+    else:
+        # Groupe de processus à part : « Arrêter » arrête aussi les processus que le
+        # programme a lui-même lancés (subprocess, multiprocessing…).
+        options["start_new_session"] = True
+    return subprocess.Popen(
+        commande,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=0,
+        cwd=dossier,
+        env=env,
+        **options
+    )
 
 
 def _tuer_avec_descendants(processus):
@@ -58,39 +84,75 @@ class Executeur:
       ("fin", code)       : le programme est terminé
     """
 
-    def __init__(self):
+    def __init__(self, reserve=True):
         self.processus = None
         self.evenements = queue.Queue(TAILLE_FILE)
         self.arret_demande = False
+        # Processus démarré à l'avance, qui attend le prochain programme (voir
+        # execution_eleve.attendre_puis_executer) : l'exécution démarre sans délai.
+        self._utiliser_reserve = reserve
+        self._reserve = None
+        self._verrou = threading.Lock()
 
     @property
     def en_cours(self):
         return self.processus is not None and self.processus.poll() is None
 
+    def preparer_reserve(self):
+        """Démarre (en arrière-plan) un processus prêt pour la prochaine exécution."""
+        if self._utiliser_reserve:
+            threading.Thread(target=self._remplir_reserve, daemon=True).start()
+
+    def _remplir_reserve(self):
+        with self._verrou:
+            if self._reserve is not None and self._reserve.poll() is None:
+                return
+            try:
+                self._reserve = _lancer_processus(_commande("--reserve"), os.path.expanduser("~"))
+            except OSError:
+                self._reserve = None
+
+    def _prendre_reserve(self, chemin):
+        """Donne le programme à la réserve. Renvoie le processus, ou None (pas de réserve prête)."""
+        with self._verrou:
+            processus, self._reserve = self._reserve, None
+        if processus is None or processus.poll() is not None:
+            return None
+        try:
+            processus.stdin.write((json.dumps(chemin) + "\n").encode("utf-8"))
+            processus.stdin.flush()
+        except OSError:
+            _tuer_avec_descendants(processus)
+            return None
+        return processus
+
+    def fermer(self):
+        """À la fermeture de l'éditeur : arrête le programme et la réserve."""
+        self.arreter()
+        with self._verrou:
+            processus, self._reserve = self._reserve, None
+        if processus is not None:
+            _tuer_avec_descendants(processus)
+            try:
+                processus.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+            for flux in (processus.stdin, processus.stdout):
+                try:
+                    flux.close()
+                except OSError:
+                    pass
+
     def demarrer(self, chemin):
         self.arreter()
         self.evenements = queue.Queue(TAILLE_FILE)
         self.arret_demande = False
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-        options = {}
-        if sys.platform == "win32":
-            options["creationflags"] = subprocess.CREATE_NO_WINDOW
-        else:
-            # Groupe de processus à part : « Arrêter » arrête aussi les processus que le
-            # programme a lui-même lancés (subprocess, multiprocessing…).
-            options["start_new_session"] = True
-        self.processus = subprocess.Popen(
-            commande_execution(chemin),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            bufsize=0,
-            cwd=os.path.dirname(os.path.abspath(chemin)),
-            env=env,
-            **options
-        )
+        chemin = os.path.abspath(chemin)
+        self.processus = (self._prendre_reserve(chemin)
+                          or _lancer_processus(commande_execution(chemin), os.path.dirname(chemin)))
         fil = threading.Thread(target=self._lire, args=(self.processus, self.evenements), daemon=True)
         fil.start()
+        self.preparer_reserve()  # pour la prochaine fois
 
     def envoyer(self, ligne):
         """Envoie une ligne tapée par l'élève (réponse à input())."""

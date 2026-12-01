@@ -36,6 +36,8 @@ Décompresser l'archive, puis :
   Sur un lecteur réseau, garder le fichier `Squamata.exe.config` à côté de `Squamata.exe` : sans lui,
   Windows refuse de charger une partie de l'application (« Failed to resolve Python.Runtime.Loader.Initialize »).
   Si l'erreur persiste, débloquer le zip avant de l'extraire (clic droit > *Propriétés* > *Débloquer*).
+  Depuis un lecteur réseau, Squamata s'ouvre plus lentement (chaque fichier passe par le réseau et
+  l'antivirus) : quand c'est possible, copier le dossier sur le disque de l'ordinateur.
 - **macOS** : glisser `Squamata.app` dans Applications. Au premier lancement, faire *clic droit > Ouvrir*
   (ou *Réglages Système > Confidentialité et sécurité > Ouvrir quand même*).
 - **Linux** : lancer `Squamata/Squamata`. Le paquet WebKitGTK doit être installé

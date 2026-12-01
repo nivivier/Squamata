@@ -81,9 +81,24 @@ def _attendre_turtle():
             pass
 
 
-def executer_fichier(chemin):
-    """Exécute le fichier de l'élève et renvoie le code de sortie."""
+def attendre_puis_executer():
+    """Mode « réserve » : le processus démarre à l'avance et attend le fichier à exécuter.
+
+    Démarrer Python (surtout l'application compilée, et plus encore depuis un lecteur
+    réseau surveillé par un antivirus) prend du temps : l'éditeur garde donc un processus
+    prêt, qui reçoit sur sa première ligne d'entrée le chemin du programme (en JSON).
+    """
     _preparer_flux()
+    ligne = sys.stdin.readline()
+    if not ligne:  # l'éditeur a été fermé sans utiliser cette réserve
+        return 0
+    return executer_fichier(json.loads(ligne), flux_prets=True)
+
+
+def executer_fichier(chemin, flux_prets=False):
+    """Exécute le fichier de l'élève et renvoie le code de sortie."""
+    if not flux_prets:
+        _preparer_flux()
     chemin = os.path.abspath(chemin)
     dossier = os.path.dirname(chemin)
 

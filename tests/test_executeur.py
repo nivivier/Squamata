@@ -30,8 +30,13 @@ class TestExecuteur(unittest.TestCase):
             f.write(code)
         return chemin
 
-    def test_sortie_saisie_et_erreur(self):
+    def executeur(self):
         ex = Executeur()
+        self.addCleanup(ex.fermer)
+        return ex
+
+    def test_sortie_saisie_et_erreur(self):
+        ex = self.executeur()
         ex.demarrer(self.programme("n = input('Nom ? ')\nprint('Salut', n)\nprint(1/0)\n"))
         time.sleep(0.5)
         ex.envoyer("Zoé")
@@ -44,7 +49,7 @@ class TestExecuteur(unittest.TestCase):
         self.assertEqual(evs[-1], ("fin", 1))
 
     def test_arret_boucle_infinie(self):
-        ex = Executeur()
+        ex = self.executeur()
         ex.demarrer(self.programme("while True:\n    print('a')\n"))
         time.sleep(0.5)
         self.assertTrue(ex.en_cours)
@@ -52,6 +57,24 @@ class TestExecuteur(unittest.TestCase):
         evenements_jusqua_fin(ex)
         self.assertFalse(ex.en_cours)
         self.assertTrue(ex.arret_demande)
+
+    def test_reserve(self):
+        """Le processus préparé à l'avance exécute le programme comme un lancement direct."""
+        ex = self.executeur()
+        ex.preparer_reserve()
+        time.sleep(1.5)  # la réserve a le temps de démarrer
+        self.assertIsNotNone(ex._reserve)
+        reserve = ex._reserve
+        chemin = self.programme("import os, sys\nprint(os.path.samefile(os.getcwd(), os.path.dirname(sys.argv[0])))\n"
+                                "print(input('? '))\n")
+        ex.demarrer(chemin)
+        self.assertIs(ex.processus, reserve)
+        time.sleep(0.5)
+        ex.envoyer("é ok")
+        evs = evenements_jusqua_fin(ex)
+        texte = "".join(v for g, v in evs if g == "texte")
+        self.assertEqual(texte, "True\n? é ok\n")
+        self.assertEqual(evs[-1], ("fin", 0))
 
     def test_marqueur_coupe_en_morceaux(self):
         q = queue.Queue()
