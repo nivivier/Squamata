@@ -76,6 +76,12 @@ window.pywebview = { api: new Proxy({}, { get: (_, nom) => async (...args) => {
     const n = "outils.py";
     return n ? { nom: n, ref: "/eleve/" + n, contenu: "def double(x):\\n    return 2 * x\\n" } : null;
   }
+  if (nom === "fichiers_recents") return [
+    { ref: "/Users/eleve/Documents/NSI/TP3/exercice2.py", nom: "exercice2.py", dossier: "Documents / NSI / TP3" },
+    { ref: "/Users/eleve/Documents/NSI/TP2/tortue_spirale.py", nom: "tortue_spirale.py", dossier: "Documents / NSI / TP2" },
+  ];
+  if (nom === "ouvrir_recent") return { nom: args[0].split("/").pop(), ref: args[0], contenu: "for i in range(3):\\n    if i:\\n        print(i)\\n" };
+  if (nom === "montrer_dans_dossier") return true;
   if (nom === "changer_reglages") return INFOS.reglages;
   return null;
 }})};

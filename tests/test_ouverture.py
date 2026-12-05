@@ -26,9 +26,10 @@ class TestOuvertureDepuisLeSysteme(unittest.TestCase):
         reglages = mock.patch.object(interface.parametres, "charger", return_value={})
         reglages.start()
         self.addCleanup(reglages.stop)
-        enregistrer = mock.patch.object(interface.parametres, "enregistrer")
-        enregistrer.start()
-        self.addCleanup(enregistrer.stop)
+        for nom in ("enregistrer", "ajouter_recent"):  # ne rien écrire dans les vrais réglages
+            faux = mock.patch.object(interface.parametres, nom)
+            faux.start()
+            self.addCleanup(faux.stop)
         self.api = interface.Api()
         self.addCleanup(self.api._executeur.fermer)
         self.api._fenetre = FausseFenetre()

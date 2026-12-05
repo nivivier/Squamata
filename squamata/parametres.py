@@ -62,6 +62,37 @@ def charger():
     return reglages
 
 
+NB_RECENTS = 5
+
+
+def chemin_recents():
+    return os.path.join(dossier_config(), "recents.json")
+
+
+def charger_recents():
+    """Derniers fichiers ouverts ou enregistrés, du plus récent au plus ancien.
+
+    Dans un fichier à part : l'interface peut changer les réglages (changer_reglages),
+    mais pas cette liste, qui dit quels fichiers elle a le droit de rouvrir."""
+    try:
+        with open(chemin_recents(), encoding="utf-8") as f:
+            lus = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(lus, list):
+        return []
+    return [c for c in lus if isinstance(c, str) and c][:NB_RECENTS]
+
+
+def ajouter_recent(chemin):
+    recents = [chemin] + [c for c in charger_recents() if c != chemin]
+    try:
+        os.makedirs(dossier_config(), exist_ok=True)
+        fichiers.ecrire(chemin_recents(), json.dumps(recents[:NB_RECENTS], ensure_ascii=False, indent=2))
+    except OSError:
+        pass
+
+
 def enregistrer(reglages):
     try:
         os.makedirs(dossier_config(), exist_ok=True)

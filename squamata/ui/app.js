@@ -34,6 +34,7 @@ const ICONES = {
   enregistrer: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
   "enregistrer-sous": '<path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.2a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V10"/><path d="M7 21v-7a1 1 0 0 1 1-1h4"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/><path d="M21.4 14.6a1.6 1.6 0 0 0-2.3-2.3l-5.2 5.2a2 2 0 0 0-.5.9L13 21l2.6-.4a2 2 0 0 0 .9-.5z"/>',
   fermer: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   executer: { plein: true, d: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/>' },
   arreter: { plein: true, d: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>' },
   effacer: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
@@ -357,6 +358,33 @@ function sourceCompletion(contexte) {
 
 let extensionsEditeur = [];
 
+/* Guides d'indentation : un trait très pâle par niveau, au début des lignes indentées.
+   Une ligne vide prend le niveau de ses voisines, pour que les traits ne soient pas coupés. */
+function decorationsGuides(doc) {
+  const niveaux = [];
+  for (let i = 1; i <= doc.lines; i++) {
+    const texte = doc.line(i).text;
+    niveaux.push(texte.trim() ? Math.floor((texte.length - texte.trimStart().length) / 4) : null);
+  }
+  let precedent = 0;
+  const avant = niveaux.map((n) => (n === null ? precedent : (precedent = n)));
+  let suivant = 0;
+  for (let i = niveaux.length - 1; i >= 0; i--) {
+    if (niveaux[i] === null) niveaux[i] = Math.min(avant[i], suivant);
+    else suivant = niveaux[i];
+  }
+  const decos = [];
+  niveaux.forEach((n, i) => {
+    if (n > 0) decos.push(Decoration.line({ attributes: { class: "guides", style: "--niveaux:" + n } }).range(doc.line(i + 1).from));
+  });
+  return Decoration.set(decos);
+}
+const guidesIndentation = StateField.define({
+  create: (etat) => decorationsGuides(etat.doc),
+  update: (decos, tr) => (tr.docChanged ? decorationsGuides(tr.state.doc) : decos),
+  provide: (champ) => EditorView.decorations.from(champ),
+});
+
 /* Fichier glissé sur la fenêtre : le navigateur ne doit pas l'afficher à la place de la page.
    L'application de bureau l'ouvre dans un onglet (voir _fichiers_deposes dans interface.py). */
 const contientDesFichiers = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
@@ -391,11 +419,14 @@ function creerEditeur() {
                    ...completionKeymap, indentWithTab]),
         EditorView.updateListener.of((maj) => {
           if (maj.docChanged) {
+            actif.modifieDepuisRappel = true;
+            if (!actif.dernierRappel) actif.dernierRappel = Date.now();
             majModification();
             if (actif.erreur) effacerErreurEditeur();
           }
         }),
         themeEditeur,
+        guidesIndentation,
   ];
   vue = new EditorView({ parent: $("#editeur"), state: EditorState.create({ doc: "", extensions: extensionsEditeur }) });
 }
@@ -531,7 +562,8 @@ function majModification() {
   } else if (!minuteurEnregistre) {
     etiquette.hidden = true;
   }
-  $("#btn-enregistrer").classList.toggle("a-enregistrer", modifie);
+  $("#groupe-enregistrer").classList.toggle("a-enregistrer", modifie);
+  majChemin();
   const el = $("#onglets .onglet.actif");
   if (el) el.classList.toggle("modifie", modifie);
   // Python a besoin de savoir s'il faut poser une question à la fermeture de la fenêtre.
@@ -788,6 +820,8 @@ function placerCurseur(champ, curseur) {
   if (!champ.isConnected) return;
   const style = getComputedStyle(champ);
   mesureTexte.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const largeur = mesureTexte.measureText(champ.value + "MM").width;
+  champ.parentElement.style.width = Math.ceil(largeur) + "px";
   const debut = champ.selectionStart ?? champ.value.length;
   const x = mesureTexte.measureText(champ.value.slice(0, debut)).width - champ.scrollLeft;
   curseur.style.transform = `translateX(${Math.max(0, Math.min(x, champ.clientWidth - 4))}px)`;
@@ -848,6 +882,96 @@ function nouveau() {
 async function ouvrir() {
   afficherFichierOuvert(await api.ouvrir(actif.ref));
 }
+
+async function ouvrirRecent(ref) {
+  afficherFichierOuvert(await api.ouvrir_recent(ref));
+}
+
+async function menuRecents() {
+  const recents = await api.fichiers_recents();
+  const elements = recents.map((f) => ({ texte: f.nom, detail: f.dossier, action: () => ouvrirRecent(f.ref) }));
+  if (!elements.length) elements.push({ texte: "Aucun fichier récent", inactif: true });
+  elements.push("-", { texte: "Ouvrir un autre fichier…", raccourci: "O", discret: true, action: ouvrir });
+  ouvrirMenu($("#btn-recents"), elements);
+}
+
+function menuEnregistrer() {
+  ouvrirMenu($("#btn-plus-enregistrer"), [
+    { texte: "Enregistrer sous…", icone: "enregistrer-sous", raccourci: "Maj+S", action: () => enregistrer(true) },
+  ]);
+}
+
+/* ------------------------------------------------------------------ *
+ * Menus des petites flèches (Ouvrir ▾, Enregistrer ▾)                 *
+ * ------------------------------------------------------------------ */
+let menuOuvert = null;
+
+function fermerMenu() {
+  if (!menuOuvert) return;
+  menuOuvert.ancre.classList.remove("ouverte");
+  menuOuvert.remove();
+  menuOuvert = null;
+}
+
+function ouvrirMenu(ancre, elements) {
+  const memeMenu = menuOuvert && menuOuvert.ancre === ancre;
+  fermerMenu();
+  if (memeMenu) return;  // second clic sur la flèche : on referme
+  const menu = document.createElement("div");
+  menu.className = "menu-deroulant";
+  menu.setAttribute("role", "menu");
+  menu.ancre = ancre;
+  for (const e of elements) {
+    if (e === "-") {
+      menu.appendChild(Object.assign(document.createElement("div"), { className: "menu-separateur" }));
+      continue;
+    }
+    const b = document.createElement("button");
+    b.className = "menu-element" + (e.discret ? " discret" : "");
+    b.setAttribute("role", "menuitem");
+    b.disabled = !!e.inactif;
+    if (e.icone) b.insertAdjacentHTML("beforeend", icone(e.icone));
+    // Texte seulement (jamais innerHTML) : les noms de fichiers viennent du disque.
+    const texte = document.createElement("span");
+    texte.className = "menu-texte";
+    texte.textContent = e.texte;
+    if (e.detail) texte.appendChild(Object.assign(document.createElement("small"), { textContent: e.detail }));
+    b.appendChild(texte);
+    if (e.raccourci) b.appendChild(Object.assign(document.createElement("kbd"), { textContent: texteRaccourci(e.raccourci) }));
+    if (e.action) b.onclick = () => { fermerMenu(); e.action(); };
+    menu.appendChild(b);
+  }
+  document.body.appendChild(menu);
+  ancre.classList.add("ouverte");
+  const zone = ancre.closest(".bouton-double").getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(zone.left, window.innerWidth - menu.offsetWidth - 8)) + "px";
+  menu.style.top = zone.bottom + 4 + "px";
+  menuOuvert = menu;
+  const premier = menu.querySelector("button:not(:disabled)");
+  if (premier) premier.focus();
+}
+
+document.addEventListener("mousedown", (e) => {
+  if (menuOuvert && !menuOuvert.contains(e.target) && !menuOuvert.ancre.contains(e.target)) fermerMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (!menuOuvert) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    const ancre = menuOuvert.ancre;
+    fermerMenu();
+    ancre.focus();
+  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const boutons = [...menuOuvert.querySelectorAll("button:not(:disabled)")];
+    const i = boutons.indexOf(document.activeElement);
+    const j = e.key === "ArrowDown" ? (i + 1) % boutons.length : (i - 1 + boutons.length) % boutons.length;
+    boutons[j].focus();
+  }
+}, true);
+window.addEventListener("resize", fermerMenu);
+window.addEventListener("blur", fermerMenu);
 
 /* Fichiers ouverts depuis le système (glissés sur la fenêtre, double-clic dans le Finder…). */
 function ouvrirFichiers(liste) {
@@ -1114,12 +1238,72 @@ document.addEventListener("keydown", (e) => {
 $("#btn-nouveau").onclick = nouveau;
 $("#btn-ouvrir").onclick = ouvrir;
 $("#btn-enregistrer").onclick = () => enregistrer();
-$("#btn-enregistrer-sous").onclick = () => enregistrer(true);
+$("#btn-recents").onclick = menuRecents;
+$("#btn-plus-enregistrer").onclick = menuEnregistrer;
+$("#chemin-fichier").onclick = () => { if (actif.ref) api.montrer_dans_dossier(actif.ref); };
 $("#btn-executer").onclick = executer;
 $("#btn-arreter").onclick = arreter;
 document.addEventListener("contextmenu", (e) => {
   if (!e.target.closest(".cm-content, #sortie, input")) e.preventDefault();
 });
+
+/* ------------------------------------------------------------------ *
+ * Chemin du fichier (barre d'état)                                    *
+ * ------------------------------------------------------------------ */
+let cheminDisponible = false;
+let cheminAffiche = "";
+
+/* Trop long pour la place : on coupe au début, jamais le nom du fichier
+   (« …/NSI/TP3/exercice2.py »). Le chemin complet est dans l'info-bulle. */
+function majChemin(force = false) {
+  const el = $("#chemin-fichier");
+  el.hidden = !cheminDisponible;
+  if (!cheminDisponible) return;
+  const ref = actif.ref || "";
+  const cle = ref + "|" + el.parentElement.clientWidth;
+  if (cle === cheminAffiche && !force) return;
+  cheminAffiche = cle;
+  el.classList.toggle("sans-fichier", !ref);
+  if (!ref) {
+    el.textContent = "Pas encore enregistré";
+    delete el.dataset.aide;
+    return;
+  }
+  el.dataset.aide = "Ouvrir le dossier : " + ref;
+  const sep = ref.includes("\\") ? "\\" : "/";
+  const morceaux = ref.split(sep);
+  el.textContent = ref;
+  for (let i = 1; i < morceaux.length - 1 && el.scrollWidth > el.clientWidth; i++) {
+    el.textContent = "…" + sep + morceaux.slice(i).join(sep);
+  }
+}
+new ResizeObserver(() => { if (actif) majChemin(); }).observe($(".barre-etat"));
+
+/* ------------------------------------------------------------------ *
+ * Rappel d'enregistrer un fichier jamais enregistré                   *
+ * ------------------------------------------------------------------ */
+const DELAI_RAPPEL = 5 * 60 * 1000;
+
+/* Toutes les 5 minutes, si l'élève a écrit depuis le dernier rappel : le bouton
+   Enregistrer et le point de l'onglet s'allument un instant. Ni texte, ni fenêtre. */
+setInterval(() => {
+  const o = actif;
+  if (!o || o.aUnFichier || !o.modifieDepuisRappel || !contenu(o).trim()) return;
+  if (Date.now() - o.dernierRappel < DELAI_RAPPEL) return;
+  o.modifieDepuisRappel = false;
+  o.dernierRappel = Date.now();
+  rappelerEnregistrement();
+}, 20 * 1000);
+
+function rappelerEnregistrement() {
+  for (const el of [$("#groupe-enregistrer"), $("#onglets .onglet.actif")]) {
+    if (!el) continue;
+    el.classList.remove("rappel");
+    void el.offsetWidth;  // relance l'animation
+    el.classList.add("rappel");
+    setTimeout(() => el.classList.remove("rappel"), 1200);  // l'animation dure 1,1 s
+  }
+}
 
 /* ------------------------------------------------------------------ *
  * Démarrage                                                           *
@@ -1129,7 +1313,11 @@ async function demarrer() {
   infos = await api.demarrer();
   reglages = infos.reglages;
   document.body.classList.add("os-" + infos.plateforme);
-  $("#info-python").textContent = `Squamata ${infos.version} · Python ${infos.python}`;
+  $("#numero-version").textContent = infos.version;
+  $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
+  // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
+  if (!api.fichiers_recents) $("#btn-recents").hidden = true;
+  cheminDisponible = !!api.montrer_dans_dossier;
   placerIcones();
   appliquerReglages();
   creerEditeur();

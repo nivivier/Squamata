@@ -15,6 +15,7 @@ import keyword
 import os
 import queue
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -186,7 +187,34 @@ class Api:
             return {"erreur": "Impossible d'ouvrir « %s » : %s" % (os.path.basename(chemin), exc.strerror or exc)}
         self._memoriser_dossier(chemin)
         self._fichiers.add(chemin)
+        parametres.ajouter_recent(chemin)
         return {"nom": self._nom(chemin), "contenu": contenu, "ref": chemin}
+
+    def fichiers_recents(self):
+        """Pour le menu à côté d'Ouvrir : les derniers fichiers qui existent encore."""
+        return [{"ref": c, "nom": os.path.basename(c), "dossier": _dossier_lisible(c)}
+                for c in parametres.charger_recents() if os.path.isfile(c)]
+
+    def ouvrir_recent(self, chemin):
+        # Seulement un fichier de la liste : la page ne peut pas faire lire n'importe quel fichier.
+        if chemin not in parametres.charger_recents():
+            return {"erreur": "Ce fichier n'est plus dans la liste des fichiers récents."}
+        return self._ouvrir_chemin(chemin)
+
+    def montrer_dans_dossier(self, ref):
+        """Ouvre le dossier du fichier dans le Finder, l'Explorateur… (clic sur le chemin)."""
+        if not self._connu(ref) or not os.path.exists(ref):
+            return False
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", ref])
+            elif sys.platform == "win32":
+                subprocess.Popen(["explorer", "/select,", ref])
+            else:
+                subprocess.Popen(["xdg-open", os.path.dirname(ref)])
+        except OSError:
+            return False
+        return True
 
     def _ouvrir_depuis_le_systeme(self, chemins):
         """Fichiers donnés par le système : glissés sur la fenêtre ou sur l'icône du Dock,
@@ -234,6 +262,7 @@ class Api:
         resultat = self._ecrire(os.path.abspath(chemin), contenu)
         if "erreur" not in resultat:
             self._memoriser_dossier(resultat["ref"])
+            parametres.ajouter_recent(resultat["ref"])
         return resultat
 
     def _ecrire(self, chemin, contenu):
@@ -367,6 +396,22 @@ class Api:
         threading.Thread(target=lambda: self._fenetre.evaluate_js("window.squamata.demanderFermeture()"),
                          daemon=True).start()
         return False
+
+
+def _dossier_lisible(chemin):
+    """Dossier d'un fichier, sans le début commun à tous (dossier personnel) :
+    « Documents / NSI / TP3 » plutôt que « /Users/lea/Documents/NSI/TP3 »."""
+    dossier = os.path.dirname(chemin)
+    maison = os.path.expanduser("~")
+    try:
+        if os.path.commonpath([dossier, maison]) == maison:
+            dossier = os.path.relpath(dossier, maison)
+            if dossier == ".":
+                return "Dossier personnel"
+    except ValueError:  # Windows : autre lecteur que le dossier personnel
+        pass
+    morceaux = [m for m in dossier.replace("\\", "/").split("/") if m]
+    return " / ".join(morceaux) or dossier
 
 
 def _cmd_w_pour_les_onglets():

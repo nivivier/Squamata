@@ -88,7 +88,7 @@ def infos_python():
         version_python = json.load(f)["info"]["python"]
     modules = {n: m for n, m in _contenu_modules().items() if n not in ABSENTS_WEB}
     return {
-        "version": VERSION + " web",
+        "version": VERSION,
         "python": version_python,
         "motsCles": [k for k in keyword.kwlist if not k.startswith("_")],
         "fonctions": sorted(n for n in dir(builtins) if not n.startswith("_") and n not in keyword.kwlist),
