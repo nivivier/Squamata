@@ -56,11 +56,14 @@ def options_modules_standards():
     return options
 
 
-def franciser_mac(app):
-    """macOS : l'application se déclare en français.
+def completer_info_plist_mac(app):
+    """macOS : complète la description de l'application (Info.plist).
 
-    Sans cela, macOS affiche en anglais ce qui vient du système : menu du clic
-    droit (Cut, Copy, Paste), fenêtres Ouvrir et Enregistrer…
+    - Elle se déclare en français. Sans cela, macOS affiche en anglais ce qui vient du
+      système : menu du clic droit (Cut, Copy, Paste), fenêtres Ouvrir et Enregistrer…
+    - Elle sait ouvrir les programmes Python. Sans cela, le Finder refuse de lui donner
+      un .py (« Squamata ne peut pas ouvrir les fichiers au format Script Python ») et
+      on ne peut pas glisser un .py sur son icône.
     """
     import plistlib
 
@@ -69,6 +72,12 @@ def franciser_mac(app):
         infos = plistlib.load(f)
     infos["CFBundleDevelopmentRegion"] = "fr"
     infos["CFBundleLocalizations"] = ["fr"]
+    infos["CFBundleDocumentTypes"] = [{
+        "CFBundleTypeName": "Programme Python",
+        "CFBundleTypeRole": "Editor",
+        "LSHandlerRank": "Alternate",  # proposée pour les .py, sans s'imposer comme application par défaut
+        "LSItemContentTypes": ["public.python-script"],
+    }]
     with open(chemin, "wb") as f:
         plistlib.dump(infos, f)
     # Info.plist a changé : il faut signer à nouveau (signature locale, comme PyInstaller).
@@ -131,7 +140,7 @@ def main():
     print("Construction de Squamata…")
     subprocess.run(commande, check=True)
     if sys.platform == "darwin":
-        franciser_mac(os.path.join("dist", "Squamata.app"))
+        completer_info_plist_mac(os.path.join("dist", "Squamata.app"))
     elif sys.platform == "win32":
         config_dotnet_windows(os.path.join("dist", "Squamata"))
     print("Terminé : voir le dossier dist/")

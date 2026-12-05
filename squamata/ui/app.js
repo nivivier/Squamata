@@ -80,6 +80,8 @@ function texteRaccourci(r) {
 
 let bulleBloquee = null;
 document.addEventListener("mouseover", (e) => {
+  // Écran tactile : pas de survol, la bulle apparaîtrait au toucher et resterait affichée.
+  if (ecranTactile()) return;
   const cible = e.target.closest("[data-aide]");
   clearTimeout(minuteurBulle);
   if (cible !== bulleBloquee) bulleBloquee = null;
@@ -355,8 +357,17 @@ function sourceCompletion(contexte) {
 
 let extensionsEditeur = [];
 
+/* Fichier glissé sur la fenêtre : le navigateur ne doit pas l'afficher à la place de la page.
+   L'application de bureau l'ouvre dans un onglet (voir _fichiers_deposes dans interface.py). */
+const contientDesFichiers = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+for (const type of ["dragover", "drop"]) {
+  document.addEventListener(type, (e) => { if (contientDesFichiers(e)) e.preventDefault(); });
+}
+
 function creerEditeur() {
   extensionsEditeur = [
+        // L'éditeur collerait sinon le contenu du fichier glissé dans le programme affiché.
+        EditorView.domEventHandlers({ drop: (e) => contientDesFichiers(e) }),
         lineNumbers(),
         highlightActiveLineGutter(),
         highlightSpecialChars({ addSpecialChars: /[  ]/g }),
@@ -781,7 +792,9 @@ function placerCurseur(champ, curseur) {
   const x = mesureTexte.measureText(champ.value.slice(0, debut)).width - champ.scrollLeft;
   curseur.style.transform = `translateX(${Math.max(0, Math.min(x, champ.clientWidth - 4))}px)`;
   curseur.classList.toggle("cache", champ.selectionStart !== champ.selectionEnd);
-  curseur.classList.toggle("actif", document.activeElement === champ);
+  // Écran tactile : le champ n'a pas le focus (sinon le clavier cacherait la console),
+  // mais le curseur clignote quand même pour montrer que le programme attend une réponse.
+  curseur.classList.toggle("actif", document.activeElement === champ || ecranTactile());
   // Relance le clignotement : le curseur reste allumé pendant qu'on tape.
   curseur.style.animation = "none";
   void curseur.offsetWidth;
@@ -800,7 +813,7 @@ sortie.addEventListener("mouseup", () => {
 $("#btn-effacer").onclick = () => {
   const avaitSaisie = !!saisie;
   viderConsole();
-  if (avaitSaisie) { afficherSaisie(); saisie.focus(); }
+  if (avaitSaisie) { afficherSaisie(); if (!ecranTactile()) saisie.focus(); }
 };
 
 function definirEtat(genre, texte) {
@@ -833,7 +846,15 @@ function nouveau() {
 }
 
 async function ouvrir() {
-  const r = await api.ouvrir(actif.ref);
+  afficherFichierOuvert(await api.ouvrir(actif.ref));
+}
+
+/* Fichiers ouverts depuis le système (glissés sur la fenêtre, double-clic dans le Finder…). */
+function ouvrirFichiers(liste) {
+  for (const r of liste) afficherFichierOuvert(r);
+}
+
+function afficherFichierOuvert(r) {
   if (!r) return;
   if (r.erreur) return notifier(r.erreur, "erreur");
   // Déjà ouvert : on y va simplement.
@@ -866,8 +887,31 @@ async function enregistrer(sous = false, o = actif) {
   return true;
 }
 
+/* Écran tactile (tablette, téléphone) : donner le focus à un champ ouvre le clavier.
+   Il ne doit s'ouvrir que si l'élève touche lui-même un champ. */
+const ecranTactile = () => matchMedia("(pointer: coarse)").matches;
+
+/* Écran tactile : quand le clavier s'ouvre pour répondre à input(), il recouvrirait la console.
+   La page se réduit alors à la partie visible au-dessus du clavier, la console prend presque
+   toute la place et défile jusqu'à la ligne de réponse. Tout revient quand le clavier se ferme. */
+function ajusterAuClavier() {
+  const ouvert = ecranTactile() && !!saisie && document.activeElement === saisie;
+  document.body.classList.toggle("clavier-ouvert", ouvert);
+  const vv = window.visualViewport;
+  document.documentElement.style.height = ouvert && vv ? vv.height + "px" : "";
+  if (ouvert) {
+    window.scrollTo(0, 0);  // iOS fait défiler la page sous le clavier au lieu de la réduire
+    saisie.scrollIntoView({ block: "nearest" });
+  }
+}
+if (window.visualViewport) window.visualViewport.addEventListener("resize", ajusterAuClavier);
+document.addEventListener("focusin", ajusterAuClavier);
+document.addEventListener("focusout", () => setTimeout(ajusterAuClavier));  // après le changement de focus
+
 async function executer() {
   if (dialogueOuvert) return;
+  // Le clavier cache la console : on le ferme pour voir le résultat.
+  if (ecranTactile() && document.activeElement) document.activeElement.blur();
   if (enCours) await arreter();
   if (vue.state.doc.length === 0) return notifier("Le programme est vide : écris d'abord du code.", "erreur");
   for (const o of onglets) effacerErreurEditeur(o);
@@ -883,7 +927,7 @@ async function executer() {
   definirEtat("en-cours", "En cours");
   ligneInfo("Exécution de " + r.nom);
   afficherSaisie();
-  saisie.focus({ preventScroll: true });
+  if (!ecranTactile()) saisie.focus({ preventScroll: true });
 }
 
 async function arreter() {
@@ -904,7 +948,7 @@ function finExecution(info) {
   } else {
     definirEtat("erreur", "Erreur");
   }
-  if (document.activeElement === document.body || !document.activeElement) vue.focus();
+  if (!ecranTactile() && (document.activeElement === document.body || !document.activeElement)) vue.focus();
 }
 
 /* Appelée par Python avec la sortie du programme. */
@@ -1091,8 +1135,9 @@ async function demarrer() {
   creerEditeur();
   // Fichiers à ouvrir : celui donné au lancement, ou les onglets gardés par la version web.
   let initiaux = infos.onglets || [];
-  if (infos.fichier && infos.fichier.erreur) notifier(infos.fichier.erreur, "erreur");
-  else if (infos.fichier) initiaux = [infos.fichier];
+  const fichiers = infos.fichiers || [];
+  for (const f of fichiers) if (f.erreur) notifier(f.erreur, "erreur");
+  if (fichiers.some((f) => !f.erreur)) initiaux = fichiers.filter((f) => !f.erreur);
   for (const f of initiaux) {
     const o = creerOnglet({ nom: f.nom, contenu: f.contenu, ref: f.ref ?? null, aUnFichier: f.aUnFichier ?? f.ref != null });
     // Brouillon de la version web : modifications pas encore enregistrées dans le fichier.
@@ -1115,7 +1160,7 @@ function etatOnglets() {
   };
 }
 
-window.squamata = { recevoir, demanderFermeture, etatOnglets };
+window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });

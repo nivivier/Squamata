@@ -208,6 +208,9 @@ body.os-linux {
 /* 3. Mise en page ------------------------------------------------------- */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* Écran tactile : pas de rectangle gris sur ce qu'on touche (il clignote quand un bouton
+   est remplacé par un autre, ex. Arrêter → Exécuter, ou quand la mise en page change). */
+html { -webkit-tap-highlight-color: transparent; }
 body {
   display: flex;
   flex-direction: column;
@@ -365,6 +368,11 @@ body:not(.pret) { visibility: hidden; }
   flex-direction: column;
   background: var(--fond-console);
 }
+/* Écran tactile, clavier ouvert pour répondre à input() : voir ajusterAuClavier() dans app.js. */
+/* (L'éditeur est masqué : il n'en resterait qu'une bande trop petite pour montrer le code.) */
+body.clavier-ouvert .barre-etat, body.clavier-ouvert #separateur,
+body.clavier-ouvert #zone-editeur { display: none; }
+body.clavier-ouvert #zone-console { flex: 1 1 auto; }
 #separateur { flex: none; background: var(--bordure); position: relative; z-index: 2; }
 .console-bas #separateur { height: 1px; cursor: row-resize; }
 .console-droite #separateur { width: 1px; cursor: col-resize; }

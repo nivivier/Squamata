@@ -99,6 +99,9 @@ class Api:
         self._fichiers = set()            # fichiers ouverts ou enregistrés (voir _connu)   # créé au premier programme exécuté sans fichier
         self._reglages = parametres.charger()
         self._fichier_initial = fichier_initial
+        self._interface_prete = False     # voir ouvrir_depuis_le_systeme
+        self._a_ouvrir = []
+        self._verrou_ouverture = threading.Lock()
         self._modules = None              # voir _preparer_modules
 
     # ------------------------------------------------------------------
@@ -123,9 +126,10 @@ class Api:
         # On prépare la première exécution, un peu après : depuis un lecteur réseau, lancer un
         # second Squamata tout de suite ralentirait la fin du démarrage de l'interface.
         self._executeur.preparer_reserve(delai=DELAI_RESERVE)
-        fichier = None
-        if self._fichier_initial:
-            fichier = self._ouvrir_chemin(self._fichier_initial)
+        with self._verrou_ouverture:
+            self._interface_prete = True
+            chemins = ([self._fichier_initial] if self._fichier_initial else []) + self._a_ouvrir
+            self._a_ouvrir = []
         return {
             "reglages": self._reglages,
             "plateforme": {"win32": "windows", "darwin": "mac"}.get(sys.platform, "linux"),
@@ -137,7 +141,7 @@ class Api:
             "modules": self._modules_connus(),
             "modulesStandards": sorted(n for n in getattr(sys, "stdlib_module_names", MODULES_CONNUS)
                                        if not n.startswith("_")),
-            "fichier": fichier,
+            "fichiers": [self._ouvrir_chemin(c) for c in chemins],
         }
 
     # ------------------------------------------------------------------
@@ -183,6 +187,26 @@ class Api:
         self._memoriser_dossier(chemin)
         self._fichiers.add(chemin)
         return {"nom": self._nom(chemin), "contenu": contenu, "ref": chemin}
+
+    def _ouvrir_depuis_le_systeme(self, chemins):
+        """Fichiers donnés par le système : glissés sur la fenêtre ou sur l'icône du Dock,
+        double-clic dans le Finder… Avant que l'interface soit prête, ils attendent demarrer()."""
+        with self._verrou_ouverture:
+            if not self._interface_prete:
+                self._a_ouvrir.extend(chemins)
+                return
+        resultats = [self._ouvrir_chemin(c) for c in chemins]
+        # Dans un autre fil : on peut être appelé depuis le fil principal de l'interface,
+        # qu'evaluate_js bloquerait en attendant la réponse de la page.
+        threading.Thread(target=lambda: self._fenetre.evaluate_js(
+            "window.squamata.ouvrirFichiers(%s)" % json.dumps(resultats)), daemon=True).start()
+
+    def _fichiers_deposes(self, evenement):
+        """Fichiers glissés sur la fenêtre (pywebview donne leur chemin complet)."""
+        fichiers = (evenement.get("dataTransfer") or {}).get("files") or []
+        chemins = [f["pywebviewFullPath"] for f in fichiers if f.get("pywebviewFullPath")]
+        if chemins:
+            self._ouvrir_depuis_le_systeme(chemins)
 
     def _connu(self, ref):
         """Vrai si ref est un fichier que l'élève a ouvert ou enregistré dans Squamata.
@@ -370,6 +394,26 @@ def _cmd_w_pour_les_onglets():
     hote.keyDown_ = objc.selector(keyDown_, selector=b"keyDown:", signature=b"v@:@")
 
 
+def _ouvrir_les_documents_mac(api):
+    """macOS : le Finder (double-clic sur un .py, fichier glissé sur l'icône du Dock) ne donne
+    pas le fichier en argument, il l'envoie à l'application déjà lancée (événement Apple
+    « ouvrir des documents »). pywebview ne le reçoit pas : on l'ajoute à son délégué."""
+    try:
+        import AppKit
+        import objc
+        from webview.platforms import cocoa
+    except Exception:
+        return
+
+    def application_openFiles_(self, application, chemins):
+        api._ouvrir_depuis_le_systeme([str(c) for c in chemins])
+        application.replyToOpenOrPrint_(AppKit.NSApplicationDelegateReplySuccess)
+
+    objc.classAddMethods(cocoa.BrowserView.AppDelegate, [
+        objc.selector(application_openFiles_, selector=b"application:openFiles:", signature=b"v@:@@"),
+    ])
+
+
 def _options_navigateur():
     """Windows : WebView2 garde son profil d'un lancement à l'autre, ce qui accélère
     nettement le démarrage (en mode privé, il recrée un profil vide à chaque fois).
@@ -413,6 +457,16 @@ def lancer(fichier=None):
     icone = ICONE if sys.platform.startswith("linux") and os.path.exists(ICONE) else None
     if sys.platform == "darwin":
         _cmd_w_pour_les_onglets()
+        _ouvrir_les_documents_mac(api)
+
+    def ecouter_les_depots():
+        # Le chemin des fichiers glissés n'est donné qu'aux écouteurs posés par pywebview.
+        from webview.dom import DOMEventHandler
+
+        fenetre.dom.document.events.dragover += DOMEventHandler(lambda e: None, prevent_default=True)
+        fenetre.dom.document.events.drop += DOMEventHandler(api._fichiers_deposes, prevent_default=True)
+
+    fenetre.events.loaded += ecouter_les_depots
     clic_droit.activer()
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
     webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, **_options_navigateur())
