@@ -69,7 +69,7 @@ async function demarrer(message) {
 
   // Les fichiers Python de Squamata (dont les explications d'erreur) vont sur le disque virtuel.
   // (dans python.json, car beaucoup d'hébergeurs refusent d'envoyer des fichiers .py)
-  const reponse = await fetch(new URL("python.json", import.meta.url));
+  const reponse = await fetch(new URL("python.json", import.meta.url), { cache: "no-cache" }); // revérifié : jamais une ancienne version
   if (!reponse.ok) throw new Error("le fichier python.json est introuvable (erreur " + reponse.status + ")");
   const FS = pyodide.FS;
   FS.mkdirTree("/home/pyodide/squamata");

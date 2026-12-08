@@ -103,6 +103,16 @@ def versionner_fichiers(page_chemin):
     """Ajoute à chaque fichier de l'interface une empreinte de son contenu (app.js?v=…) : après
     une mise à jour, le navigateur charge les nouveaux fichiers au lieu de ceux qu'il a gardés
     en cache (sinon la page peut mélanger nouvel index.html et ancien app.js)."""
+    # Le worker est chargé par api-web.js : son empreinte y est inscrite avant celle d'api-web.js.
+    chemin_api = os.path.join(SORTIE, "api-web.js")
+    with open(os.path.join(SORTIE, "worker.js"), "rb") as f:
+        empreinte = hashlib.sha256(f.read()).hexdigest()[:10]
+    with open(chemin_api, encoding="utf-8") as f:
+        api = f.read()
+    if 'new Worker("worker.js"' not in api:
+        sys.exit('api-web.js : new Worker("worker.js" introuvable.')
+    with open(chemin_api, "w", encoding="utf-8") as f:
+        f.write(api.replace('new Worker("worker.js"', 'new Worker("worker.js?v=%s"' % empreinte))
     with open(page_chemin, encoding="utf-8") as f:
         page = f.read()
     for attribut, nom in (("href", "style.css"), ("src", "vendor/codemirror.js"),

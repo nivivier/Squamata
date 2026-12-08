@@ -266,7 +266,7 @@
   const api = {
     async demarrer() {
       if (!(await isoler())) return new Promise(() => {}); // la page se recharge
-      const infos = await (await fetch(INFOS_URL)).json();
+      const infos = await (await fetch(INFOS_URL, { cache: "no-cache" })).json(); // revérifié : jamais une ancienne version
       creerWorker();
       setInterval(sauverBrouillon, 3000);
       addEventListener("pagehide", sauverBrouillon);
