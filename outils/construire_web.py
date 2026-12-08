@@ -89,6 +89,7 @@ def infos_python():
     modules = {n: m for n, m in _contenu_modules().items() if n not in ABSENTS_WEB}
     return {
         "version": VERSION,
+        "web": True,
         "python": version_python,
         "motsCles": [k for k in keyword.kwlist if not k.startswith("_")],
         "fonctions": sorted(n for n in dir(builtins) if not n.startswith("_") and n not in keyword.kwlist),
@@ -96,6 +97,24 @@ def infos_python():
         "modulesStandards": sorted(n for n in sys.stdlib_module_names
                                    if not n.startswith("_") and n not in ABSENTS_WEB),
     }
+
+
+def versionner_fichiers(page_chemin):
+    """Ajoute à chaque fichier de l'interface une empreinte de son contenu (app.js?v=…) : après
+    une mise à jour, le navigateur charge les nouveaux fichiers au lieu de ceux qu'il a gardés
+    en cache (sinon la page peut mélanger nouvel index.html et ancien app.js)."""
+    with open(page_chemin, encoding="utf-8") as f:
+        page = f.read()
+    for attribut, nom in (("href", "style.css"), ("src", "vendor/codemirror.js"),
+                          ("src", "api-web.js"), ("src", "app.js")):
+        with open(os.path.join(SORTIE, nom), "rb") as f:
+            empreinte = hashlib.sha256(f.read()).hexdigest()[:10]
+        balise = '%s="%s"' % (attribut, nom)
+        if balise not in page:
+            sys.exit("index.html : %s introuvable." % balise)
+        page = page.replace(balise, '%s="%s?v=%s"' % (attribut, nom, empreinte))
+    with open(page_chemin, "w", encoding="utf-8") as f:
+        f.write(page)
 
 
 def construire():
@@ -121,6 +140,7 @@ def construire():
 
     for nom in ("api-web.js", "worker.js", "sw.js", ".htaccess"):
         shutil.copy2(os.path.join(SOURCE_WEB, nom), SORTIE)
+    versionner_fichiers(page_chemin)
     # Les fichiers Python voyagent dans un fichier JSON : beaucoup d'hébergeurs
     # refusent d'envoyer des fichiers .py (erreur 403) ou essaient de les exécuter.
     fichiers_python = {

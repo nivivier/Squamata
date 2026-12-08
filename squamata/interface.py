@@ -103,6 +103,8 @@ class Api:
         self._interface_prete = False     # voir ouvrir_depuis_le_systeme
         self._a_ouvrir = []
         self._verrou_ouverture = threading.Lock()
+        self._plein_ecran = False
+        self._sortir_du_plein_ecran = False  # la fenêtre n'était pas en plein écran avant la console
         self._modules = None              # voir _preparer_modules
 
     # ------------------------------------------------------------------
@@ -215,6 +217,35 @@ class Api:
         except OSError:
             return False
         return True
+
+    def plein_ecran(self, actif):
+        """Console en plein écran : la fenêtre passe aussi en plein écran. En sortant, elle ne
+        quitte le plein écran que si c'est la console qui l'y avait mise."""
+        if not self._fenetre:
+            return
+        if actif:
+            if not self._fenetre_en_plein_ecran():
+                self._sortir_du_plein_ecran = True
+                self._basculer_plein_ecran()
+        elif self._sortir_du_plein_ecran:
+            self._sortir_du_plein_ecran = False
+            if self._fenetre_en_plein_ecran():
+                self._basculer_plein_ecran()
+
+    def _basculer_plein_ecran(self):
+        self._plein_ecran = not self._plein_ecran
+        self._fenetre.toggle_fullscreen()
+
+    def _fenetre_en_plein_ecran(self):
+        if sys.platform == "darwin":  # l'élève a pu y entrer ou en sortir avec le bouton vert
+            try:
+                from webview.platforms.cocoa import BrowserView
+                vue = BrowserView.instances.get(self._fenetre.uid)
+                if vue:
+                    return bool(vue.window.styleMask() & (1 << 14))  # NSWindowStyleMaskFullScreen
+            except Exception:
+                pass
+        return self._plein_ecran  # ailleurs, seule la console met la fenêtre en plein écran
 
     def _ouvrir_depuis_le_systeme(self, chemins):
         """Fichiers donnés par le système : glissés sur la fenêtre ou sur l'icône du Dock,

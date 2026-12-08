@@ -45,6 +45,7 @@ const ICONES = {
   moins: '<path d="M5 12h14"/>',
   "console-bas": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>',
   "console-droite": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+  "plein-ecran": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   auto: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   clair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   sombre: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
@@ -1034,6 +1035,7 @@ document.addEventListener("focusout", () => setTimeout(ajusterAuClavier));  // a
 
 async function executer() {
   if (dialogueOuvert) return;
+  if (pleinEcran === "editeur") basculerPleinEcran(null); // pour voir ce qu'affiche le programme
   // Le clavier cache la console : on le ferme pour voir le résultat.
   if (ecranTactile() && document.activeElement) document.activeElement.blur();
   if (enCours) await arreter();
@@ -1127,7 +1129,7 @@ function appliquerReglages() {
   if (vue) vue.requestMeasure();
 }
 
-/* Bouton à côté de la corbeille : il montre où la console va aller. */
+/* Bouton de position de la console (à côté du plein écran) : il montre où la console va aller. */
 function majBoutonConsole() {
   const bouton = $("#btn-position-console");
   const cible = reglages.position_console === "droite" ? "bas" : "droite";
@@ -1142,6 +1144,61 @@ document.querySelectorAll("#choix-theme button").forEach((b) =>
   (b.onclick = () => changerReglages({ theme: b.dataset.valeur })));
 $("#btn-position-console").onclick = () =>
   changerReglages({ position_console: reglages.position_console === "droite" ? "bas" : "droite" });
+
+/* Console ou éditeur en plein écran : tout le reste est masqué, la fenêtre (ou le navigateur)
+   passe en plein écran. Échap ou le bouton « Échap pour sortir » ramène l'affichage habituel.
+   Pas mémorisé. */
+let pleinEcran = null; // "console", "editeur" ou null
+let minuteurAideSortie = null;
+function basculerPleinEcran(zone) {
+  if (zone === pleinEcran) return;
+  const avant = pleinEcran;
+  pleinEcran = zone;
+  document.body.classList.toggle("console-plein-ecran", zone === "console");
+  document.body.classList.toggle("editeur-plein-ecran", zone === "editeur");
+  const sortir = $("#sortir-plein-ecran");
+  sortir.hidden = !zone;
+  sortir.classList.remove("estompe");
+  clearTimeout(minuteurAideSortie);
+  if (zone) {
+    if (ecranTactile()) sortir.textContent = "Quitter le plein écran";
+    // Place laissée à droite des lignes d'information de la console : largeur du bouton
+    // + 12 px d'écart, moins la marge de la console (18 px) déjà présente à droite du texte.
+    document.body.style.setProperty("--place-sortir", (sortir.offsetWidth + 12 + 12 - 18) + "px");
+    minuteurAideSortie = setTimeout(() => sortir.classList.add("estompe"), 3000);
+  }
+  if (!avant !== !zone) {
+    if (api && api.plein_ecran) api.plein_ecran(!!zone);
+    else pleinEcranNavigateur(!!zone);
+  }
+  if (vue) {
+    vue.requestMeasure();
+    if (zone === "editeur" && !ecranTactile()) vue.focus();
+  }
+}
+function pleinEcranNavigateur(actif) {
+  const page = document.documentElement;
+  const enCours = document.fullscreenElement || document.webkitFullscreenElement;
+  try {
+    if (actif && !enCours) {
+      const p = (page.requestFullscreen || page.webkitRequestFullscreen || (() => null)).call(page);
+      if (p && p.catch) p.catch(() => {});
+    } else if (!actif && enCours) {
+      const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (p && p.catch) p.catch(() => {});
+    }
+  } catch (e) { /* plein écran refusé : la zone occupe quand même toute la page */ }
+}
+// Dans le navigateur, Échap quitte le plein écran sans que la page reçoive la touche.
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) {
+  document.addEventListener(ev, () => {
+    if (pleinEcran && !(document.fullscreenElement || document.webkitFullscreenElement)
+        && !(api && api.plein_ecran)) basculerPleinEcran(null);
+  });
+}
+$("#btn-plein-ecran").onclick = () => basculerPleinEcran("console");
+$("#btn-plein-ecran-editeur").onclick = () => basculerPleinEcran("editeur");
+$("#sortir-plein-ecran").onclick = () => basculerPleinEcran(null);
 
 /* Taille du texte : curseur de zoom dans la barre d'état (14 px = 100 %). */
 const TAILLE_NORMALE = 14;
@@ -1214,6 +1271,9 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   let action = null;
   if (e.key === "Escape" && dialogueOuvert) action = () => fermerDialogue();
+  // Échap ferme d'abord l'autocomplétion ou la recherche de l'éditeur, s'il y en a une.
+  else if (e.key === "Escape" && pleinEcran && !document.querySelector(".cm-tooltip-autocomplete, .cm-search"))
+    action = () => basculerPleinEcran(null);
   else if (e.key === "F5" && e.shiftKey) action = arreter;
   else if (e.key === "F5" || (mod && e.key === "Enter")) action = executer;
   else if (mod && (k === "." || e.key === "F2")) action = arreter;
@@ -1313,6 +1373,7 @@ async function demarrer() {
   infos = await api.demarrer();
   reglages = infos.reglages;
   document.body.classList.add("os-" + infos.plateforme);
+  document.body.classList.toggle("version-web", !!infos.web);
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).

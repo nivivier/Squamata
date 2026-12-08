@@ -57,7 +57,10 @@
 
   <main id="espace-travail" class="console-bas">
     <section id="zone-editeur" aria-label="Éditeur de code">
-      <div id="onglets" role="tablist" aria-label="Fichiers ouverts"></div>
+      <div class="barre-onglets">
+        <div id="onglets" role="tablist" aria-label="Fichiers ouverts"></div>
+        <button class="bouton-icone petit" id="btn-plein-ecran-editeur" data-icone="plein-ecran" data-aide="Éditeur en plein écran"></button>
+      </div>
       <div id="editeur"></div>
     </section>
     <div id="separateur" role="separator" aria-label="Redimensionner la console"></div>
@@ -66,17 +69,20 @@
         <span class="titre-console">Console</span>
         <span id="etat" class="etat" hidden></span>
         <div class="espace"></div>
-        <button class="bouton-icone petit" id="btn-position-console" data-icone="console-droite" data-aide="Mettre la console à droite"></button>
         <button class="bouton-icone petit" id="btn-effacer" data-icone="effacer" data-aide="Effacer la console"></button>
+        <button class="bouton-icone petit" id="btn-position-console" data-icone="console-droite" data-aide="Mettre la console à droite"></button>
+        <button class="bouton-icone petit" id="btn-plein-ecran" data-icone="plein-ecran" data-aide="Console en plein écran"></button>
       </div>
       <div id="sortie" tabindex="-1">
         <div id="accueil-console" class="accueil">
-          <p>Clique sur <strong>Exécuter</strong> pour lancer ton programme.</p>
+          <p class="hors-plein-ecran">Clique sur <strong>Exécuter</strong> pour lancer ton programme.</p>
+          <p class="en-plein-ecran">Appuie sur <kbd>F5</kbd> pour lancer ton programme.</p>
           <p class="discret">Ce que ton programme affiche apparaîtra ici.</p>
         </div>
       </div>
     </section>
   </main>
+  <button id="sortir-plein-ecran" class="sortir-plein-ecran" hidden><kbd>Échap</kbd> pour sortir</button>
 
   <footer class="barre-etat">
     <button id="chemin-fichier" class="chemin-fichier" hidden></button>

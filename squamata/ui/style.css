@@ -165,7 +165,7 @@
 }
 /* « fixed » : le dégradé suit la fenêtre, la barre d'outils et celle des onglets se raccordent. */
 :root[data-theme="fantaisie"] .barre-outils,
-:root[data-theme="fantaisie"] #onglets,
+:root[data-theme="fantaisie"] .barre-onglets,
 :root[data-theme="fantaisie"] .entete-console {
   background: linear-gradient(90deg, #d8f4ec, #e2f0ff 50%, #fff3d4) fixed;
 }
@@ -239,14 +239,18 @@ body:not(.pret) { visibility: hidden; }
   display: flex;
   align-items: center;
   gap: 6px;
-  /* À gauche du logo : le même écart que sous le logo jusqu'aux onglets (18 px). */
-  padding: 0 12px 0 18px;
+  /* Une seule marge de 12 px dans l'en-tête : à gauche, à droite (Exécuter : 8 + 4), au-dessus des
+     boutons et entre eux et les onglets (4 px ici + 8 px de centrage ; puis 4 px de retrait des onglets). */
+  padding: 4px 8px 0 12px;
   background: var(--fond-barre); /* pas de trait en bas : la barre des onglets la prolonge */
 }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
 .fichier:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
 .logo { width: 26px; height: 26px; flex: none; }
+body:not(.version-web) .marque .logo { display: none; }
+/* Sans logo et sans étiquette : rien à gauche, « Nouveau » s'aligne sur le premier onglet. */
+body:not(.version-web) .marque:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
 .fichier { display: flex; align-items: center; gap: 7px; min-width: 0; }
 /* État du fichier : « Modifié », « Pas encore enregistré », « ✓ Enregistré » */
 .etiquette-fichier {
@@ -280,18 +284,27 @@ body:not(.pret) { visibility: hidden; }
 #zone-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--code-fond); }
 #editeur { flex: 1 1 0; min-height: 0; display: flex; }
 
-/* Onglets des fichiers ouverts */
-#onglets {
+/* Onglets des fichiers ouverts, et à droite le bouton de plein écran de l'éditeur */
+.barre-onglets {
   flex: none;
   display: flex;
-  align-items: flex-end;
-  gap: 1px;
+  align-items: center;
+  gap: 6px;
   height: 36px; /* même hauteur que l'en-tête de la console, quand elle est à droite */
-  padding: 0 6px 0 18px; /* à gauche : comme le logo */
+  padding-right: 12px; /* comme l'en-tête de la console */
   background: var(--fond-barre);
   /* Trait du bas dessiné en ombre intérieure : l'onglet actif le recouvre et se fond dans
      l'éditeur (une vraie bordure serait coupée par le défilement horizontal). */
   box-shadow: inset 0 -1px 0 var(--bordure);
+}
+#onglets {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 0 6px 0 12px; /* à gauche : comme les boutons */
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -305,7 +318,7 @@ body:not(.pret) { visibility: hidden; }
   gap: 4px;
   min-width: 70px;
   max-width: 200px;
-  height: 31px;
+  height: 32px; /* 4 px de retrait dans la barre de 36 px : 12 px sous les boutons */
   padding: 0 4px 0 11px;
   border: 1px solid transparent;
   border-bottom: none;
@@ -375,6 +388,30 @@ body:not(.pret) { visibility: hidden; }
 body.clavier-ouvert .barre-etat, body.clavier-ouvert #separateur,
 body.clavier-ouvert #zone-editeur { display: none; }
 body.clavier-ouvert #zone-console { flex: 1 1 auto; }
+/* Console ou éditeur en plein écran (voir basculerPleinEcran dans app.js) : il ne reste que la
+   sortie, ou que le code. */
+body.console-plein-ecran .barre-outils, body.console-plein-ecran .barre-etat,
+body.console-plein-ecran #separateur, body.console-plein-ecran #zone-editeur,
+body.console-plein-ecran .entete-console { display: none; }
+body.console-plein-ecran #zone-console { flex: 1 1 auto; }
+body.editeur-plein-ecran .barre-outils, body.editeur-plein-ecran .barre-etat,
+body.editeur-plein-ecran #separateur, body.editeur-plein-ecran #zone-console,
+body.editeur-plein-ecran .barre-onglets { display: none; }
+/* Le trait des lignes « Exécution de … » s'arrête avant le bouton « Échap pour sortir ». */
+body.console-plein-ecran .ligne-info { margin-right: var(--place-sortir, 130px); }
+.sortir-plein-ecran {
+  position: fixed; top: 12px; right: 12px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px; border: 1px solid var(--bordure); border-radius: 14px;
+  background: var(--fond-champ); color: var(--texte-doux); font-size: 12px;
+  cursor: default; transition: opacity 0.4s;
+}
+.sortir-plein-ecran[hidden] { display: none; }
+.en-plein-ecran, body.console-plein-ecran .hors-plein-ecran { display: none; }
+body.console-plein-ecran .en-plein-ecran { display: block; }
+.sortir-plein-ecran:hover { color: var(--texte); background: var(--fond-survol); }
+.sortir-plein-ecran.estompe { opacity: 0.35; }
+.sortir-plein-ecran.estompe:hover, .sortir-plein-ecran:focus-visible { opacity: 1; }
 /* Guides d'indentation (voir guidesIndentation dans app.js) : un trait très pâle tous les 4 caractères. */
 .cm-line.guides {
   background-image: repeating-linear-gradient(to right, var(--guide-indentation) 0 1px, transparent 1px 4ch);
@@ -399,7 +436,7 @@ body.redimensionne #espace-travail { pointer-events: none; }
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 14px;
+  padding: 0 12px; /* même marge que l'en-tête */
   font-size: 11.5px;
   color: var(--texte-discret);
   background: var(--fond-barre);
@@ -581,7 +618,7 @@ button { font: inherit; color: inherit; }
 .bouton.lien { border-color: transparent; background: transparent; color: var(--texte-doux); font-weight: 500; padding: 0 10px; }
 .bouton.lien:hover { background: var(--fond-survol); color: var(--texte); }
 .bouton svg.icone { width: 15px; height: 15px; }
-#btn-executer { margin-right: 4px; }
+#btn-executer { margin-right: 4px; height: 32px; } /* même hauteur que les autres boutons */
 .touche-bouton { font-size: 11px; font-weight: 500; opacity: 0.75; margin-left: -2px; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -628,10 +665,17 @@ kbd {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 16px 0 18px; /* à gauche : aligné sur le texte ; à droite : comme le bouton Exécuter */
+  padding: 0 12px 0 18px; /* à gauche : aligné sur le texte ; à droite : 12 px, comme le bouton Exécuter */
   border-bottom: 1px solid var(--bordure);
   background: var(--fond-barre); /* comme la barre des onglets, sans les fleurs du fond */
 }
+/* En-tête étroit (console à droite sur un téléphone…) : les boutons restent toujours visibles ;
+   le titre puis la pastille d'état s'effacent (le bouton Exécuter / Arrêter dit déjà l'état). */
+#zone-console { container-type: inline-size; }
+.console-droite #zone-console { min-width: 150px; }
+.entete-console > button { flex: none; }
+@container (max-width: 300px) { .titre-console { display: none; } }
+@container (max-width: 230px) { .entete-console .etat { display: none; } }
 .titre-console {
   font-size: 11px;
   font-weight: 700;
@@ -719,6 +763,10 @@ kbd {
   width: 100%;
   caret-color: transparent; /* remplacé par .curseur-saisie, plus visible */
 }
+/* Écran tactile : le doigt ne touche jamais le champ lui-même, mais la console, qui le sélectionne
+   (voir le mouseup de #sortie dans app.js). Sinon Firefox Android affiche un instant sa poignée
+   de curseur (une goutte colorée) sur le champ, et encore quand on appuie sur Arrêter. */
+@media (pointer: coarse) { .ligne-saisie input { pointer-events: none; } }
 .curseur-saisie {
   position: absolute;
   left: 0;
