@@ -186,6 +186,60 @@
 :root[data-theme="fantaisie"] .logo { filter: hue-rotate(150deg) saturate(1.3); }
 :root[data-theme="fantaisie"] .segments.compact button.actif { color: var(--accent); }
 
+/* Thème Squamata : les couleurs du logo (vert émeraude, bleu canard, œil orange) et des écailles. */
+:root[data-theme="squamata"] {
+  --guide-indentation: rgba(13, 148, 136, 0.12);
+  --accent: #0d9488;
+  --accent-survol: #0f766e;
+  --accent-texte: #ffffff;
+  --accent-doux: rgba(13, 148, 136, 0.13);
+  --succes: #10a875;
+  --succes-survol: #0c9064;
+  --danger: #e5484d;
+  --danger-doux: rgba(229, 72, 77, 0.10);
+  --attention: #ea7a0b;
+
+  --fond: #f4fcf9;
+  --fond-barre: #c9f2e3;
+  --fond-console: #effaf6;
+  --fond-survol: rgba(8, 110, 100, 0.09);
+  --fond-actif: rgba(8, 110, 100, 0.16);
+  --fond-champ: #ffffff;
+  --fond-dialogue: #ffffff;
+  --bordure: #a9e0cf;
+  --bordure-forte: #88cdb9;
+  --texte: #0b3732;
+  --texte-doux: #3c6d66;
+  --texte-discret: #6f9f97;
+  --ombre: 0 12px 40px rgba(6, 78, 70, 0.22), 0 2px 8px rgba(6, 78, 70, 0.10);
+
+  --code-fond: #fbfffd;
+  --code-gouttiere: #6fb3a6;
+  --code-ligne-active: rgba(52, 211, 153, 0.10);
+  --code-selection: rgba(8, 145, 178, 0.22);
+  --code-curseur: #0891b2;
+  --ligne-erreur: rgba(229, 72, 77, 0.10);
+
+  --syn-motcle: #c2410c;
+  --syn-texte: #05976a;
+  --syn-nombre: #d97706;
+  --syn-commentaire: #7ea8a0;
+  --syn-fonction: #0369a1;
+  --syn-definition: #0369a1;
+  --syn-classe: #b45309;
+  --syn-self: #e11d48;
+  --syn-propriete: #0891b2;
+  --syn-operateur: #4b7c75;
+}
+:root[data-theme="squamata"] .barre-outils,
+:root[data-theme="squamata"] .barre-onglets,
+:root[data-theme="squamata"] .entete-console {
+  background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
+}
+:root[data-theme="squamata"] .barre-etat { background: linear-gradient(90deg, #b9e7f3, #b5efd7); border-top-color: transparent; }
+:root[data-theme="squamata"] #zone-console { background: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2728%27%20height=%2720%27%20viewBox=%270%200%2028%2020%27%3E%3Cg%20fill=%27none%27%20stroke=%27%230d9488%27%20stroke-opacity=%27.04%27%20stroke-width=%271.2%27%3E%3Cpath%20d=%27M0%200c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3Cpath%20d=%27M-14%2010c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3Cpath%20d=%27M14%2010c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3C/g%3E%3C/svg%3E") repeat 0 0 / 28px 20px, var(--fond-console); }
+:root[data-theme="squamata"] .segments.compact button.actif { color: var(--accent); }
+
 /* Adaptations à chaque système : police, couleur d'accent et arrondis natifs. */
 body.os-mac {
   --police-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
@@ -604,13 +658,14 @@ button { font: inherit; color: inherit; }
 }
 .bouton:hover { background: var(--fond-survol); }
 .bouton:active { transform: scale(0.98); }
+/* Exécuter : le dégradé du logo (sauf dans le thème fantaisie, qui a le sien). */
 .bouton.principal {
-  background: var(--succes);
+  background: linear-gradient(135deg, #34d399, #0891b2) border-box;
   border-color: transparent;
   color: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-.bouton.principal:hover { background: var(--succes-survol); }
+.bouton.principal:hover { background: linear-gradient(135deg, #22c48b, #077e9c) border-box; }
 .dialogue .bouton.principal { background: var(--accent); color: var(--accent-texte); padding: 0 18px; }
 .dialogue .bouton.principal:hover { background: var(--accent-survol); }
 .bouton.danger { background: var(--danger); border-color: transparent; color: #fff; }

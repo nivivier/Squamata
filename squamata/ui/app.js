@@ -49,6 +49,7 @@ const ICONES = {
   auto: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   clair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   sombre: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  squamata: '<path transform="translate(-3.9 -4)" d="M21.5 9.5c-1.6-1.4-3.6-2-5.6-2-3.4 0-5.9 1.9-5.9 4.6 0 5.7 11.8 3.1 11.8 8.3 0 2.6-2.5 4.1-5.8 4.1-2.3 0-4.4-.8-6-2.3"/>',
   fantaisie: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/>',
 };
 
@@ -358,6 +359,11 @@ function sourceCompletion(contexte) {
 }
 
 let extensionsEditeur = [];
+/* Taille du texte : elle vient de la variable CSS --taille-code, que CodeMirror ne surveille pas.
+   Changer le thème de l'éditeur l'oblige à remesurer ses lignes ; sinon les numéros de ligne
+   gardent l'ancien espacement (visible en plein écran, où rien d'autre ne bouge). */
+const compartimentTaille = new Compartment();
+let tailleMesuree = null;
 
 /* Guides d'indentation : un trait très pâle par niveau, au début des lignes indentées.
    Une ligne vide prend le niveau de ses voisines, pour que les traits ne soient pas coupés. */
@@ -427,6 +433,7 @@ function creerEditeur() {
           }
         }),
         themeEditeur,
+        compartimentTaille.of([]),
         guidesIndentation,
   ];
   vue = new EditorView({ parent: $("#editeur"), state: EditorState.create({ doc: "", extensions: extensionsEditeur }) });
@@ -1126,6 +1133,9 @@ function appliquerReglages() {
     b.classList.toggle("actif", b.dataset.valeur === r.theme);
     b.setAttribute("aria-checked", b.dataset.valeur === r.theme);
   });
+  if (vue && tailleMesuree !== null && tailleMesuree !== r.taille_police)
+    vue.dispatch({ effects: compartimentTaille.reconfigure(EditorView.theme({})) });
+  tailleMesuree = r.taille_police;
   if (vue) vue.requestMeasure();
 }
 

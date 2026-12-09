@@ -19,7 +19,7 @@ DEFAUTS = {
     "taille_police": 14,
     "position_console": "bas",  # "bas" ou "droite"
     "proportion_console": 0.35,  # part de la fenêtre occupée par la console
-    "theme": "auto",  # "auto" (comme le système), "clair", "sombre" ou "fantaisie"
+    "theme": "auto",  # "auto" (comme le système), "clair", "sombre", "fantaisie" ou "squamata"
     "dernier_dossier": "",
 }
 
@@ -56,7 +56,7 @@ def charger():
     reglages["taille_police"] = max(TAILLE_MIN, min(TAILLE_MAX, reglages["taille_police"]))
     if reglages["position_console"] not in ("bas", "droite"):
         reglages["position_console"] = DEFAUTS["position_console"]
-    if reglages["theme"] not in ("auto", "clair", "sombre", "fantaisie"):
+    if reglages["theme"] not in ("auto", "clair", "sombre", "fantaisie", "squamata"):
         reglages["theme"] = DEFAUTS["theme"]
     reglages["proportion_console"] = max(0.15, min(0.85, reglages["proportion_console"]))
     return reglages

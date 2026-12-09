@@ -207,7 +207,7 @@
       const r = Object.assign({}, DEFAUTS, JSON.parse(localStorage.getItem(CLE_REGLAGES) || "{}"));
       r.taille_police = Math.max(8, Math.min(40, Math.round(+r.taille_police || 14)));
       if (!["bas", "droite"].includes(r.position_console)) r.position_console = DEFAUTS.position_console;
-      if (!["auto", "clair", "sombre", "fantaisie"].includes(r.theme)) r.theme = DEFAUTS.theme;
+      if (!["auto", "clair", "sombre", "fantaisie", "squamata"].includes(r.theme)) r.theme = DEFAUTS.theme;
       r.proportion_console = Math.max(0.15, Math.min(0.85, +r.proportion_console || 0.35));
       return r;
     } catch (e) {
