@@ -330,11 +330,34 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .logo-titre { position: relative; flex: none; align-self: center; width: 18px; height: 18px; margin: 0 6px 0 14px; }
 .emplacement-onglets { position: relative; flex: 0 1 auto; min-width: 0; display: flex; }
 .barre-titre #onglets {
-  flex: 0 1 auto; padding: 0 6px; align-items: flex-end;
+  flex: 0 1 auto; gap: 0; padding: 0 6px 0 4px; align-items: flex-end;
   -webkit-app-region: no-drag; app-region: no-drag;
 }
-.barre-titre .onglet { height: 34px; }
-.barre-titre .onglet.actif { background: var(--fond-barre); border-color: transparent; }
+/* Toujours une zone vide pour attraper la fenêtre, même avec beaucoup d'onglets. */
+.emplacement-onglets { margin-right: 48px; }
+/* Onglets comme ceux de Windows 11 (TabView du Bloc-notes) : tous de même largeur, entre 100 et
+   240 px, 32 px de haut, croix de 10 px dans une zone de 32 × 24 px, « + » juste après le dernier
+   onglet, filets entre les onglets inactifs. On garde le trait aux couleurs du logo. */
+.barre-titre .onglet {
+  flex: 0 1 240px; width: 240px; min-width: 100px; max-width: 240px;
+  height: 32px; padding: 0 4px 0 12px; gap: 2px;
+  border-radius: 8px 8px 0 0; font-size: 12px;
+}
+.barre-titre .onglet.actif { background: var(--fond-barre); border-color: transparent; font-weight: 400; }
+.barre-titre .onglet:not(.actif):hover { background: rgba(127, 127, 127, 0.12); }
+.barre-titre .onglet:not(.actif)::after { /* filet à droite, caché à côté de l'onglet actif ou survolé */
+  content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 1px;
+  background: var(--bordure);
+}
+.barre-titre .onglet:hover::after, .barre-titre .onglet:has(+ .onglet.actif)::after,
+.barre-titre .onglet:has(+ .onglet:hover)::after, .barre-titre .onglet:has(+ .nouvel-onglet)::after { display: none; }
+.barre-titre .fermer-onglet { width: 32px; height: 24px; border-radius: 4px; }
+.barre-titre .fermer-onglet .icone { width: 10px; height: 10px; }
+.barre-titre .nouvel-onglet {
+  align-self: flex-end; width: 32px; height: 24px; margin: 0 0 4px 4px; border-radius: 4px;
+  color: var(--texte);
+}
+.barre-titre .nouvel-onglet .icone { width: 12px; height: 12px; }
 .boutons-fenetre { position: relative; display: flex; margin-left: auto; -webkit-app-region: no-drag; app-region: no-drag; }
 .bouton-fenetre {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0;
