@@ -277,6 +277,9 @@
       return Object.assign(infos, {
         reglages,
         plateforme: plateforme(),
+        // Firefox, Safari : pas de fenêtre « Enregistrer sous », seulement un téléchargement,
+        // comme « Enregistrer ». L'interface retire alors ce choix, qui n'apporterait rien.
+        enregistrerSous: !!window.showSaveFilePicker,
         onglets: brouillon ? brouillon.onglets.map((o) => ({
           nom: o.nom || "sans titre", contenu: String(o.contenu || ""), ref: null,
           aUnFichier: !!o.aUnFichier, enregistre: o.enregistre != null ? String(o.enregistre) : null,

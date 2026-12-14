@@ -1418,6 +1418,7 @@ async function demarrer() {
   document.body.classList.toggle("version-web", !!infos.web);
   document.body.classList.toggle("barre-titre-mac", !!infos.barreTitreMac);
   if (infos.barreTitreWindows) activerBarreTitreWindows();
+  if (infos.enregistrerSous === false) $("#btn-plus-enregistrer").hidden = true;
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
