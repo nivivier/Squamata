@@ -324,9 +324,9 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 }
 .barre-titre::before { /* voile : la barre de titre un peu plus foncée que la barre d'outils */
   content: ""; position: absolute; inset: 0 0 1px; pointer-events: none; /* pas sur le filet du bas */
-  background: rgba(0, 0, 0, 0.045);
+  background: rgba(0, 0, 0, 0.065);
 }
-:root[data-theme="sombre"] .barre-titre::before { background: rgba(0, 0, 0, 0.22); }
+:root[data-theme="sombre"] .barre-titre::before { background: rgba(0, 0, 0, 0.26); }
 .logo-titre { position: relative; flex: none; align-self: center; width: 18px; height: 18px; margin: 0 6px 0 14px; }
 .emplacement-onglets { position: relative; flex: 0 1 auto; min-width: 0; display: flex; }
 .barre-titre #onglets {
@@ -346,7 +346,7 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 /* Filet gris autour de l'onglet actif et sous la barre de titre ; l'onglet actif, posé dessus,
    l'interrompt et se fond dans la barre d'outils. */
 .barre-titre { box-shadow: inset 0 -1px 0 var(--bordure); }
-.barre-titre .onglet.actif { background: var(--fond-barre); border-color: var(--bordure); font-weight: 400; }
+.barre-titre .onglet.actif { background: var(--fond-barre); border-color: var(--bordure); font-weight: 600; } /* semi-gras, comme sous Windows */
 /* Pied de l'onglet actif comme sous Windows 11 : coins de 8 px en haut, et en bas deux arrondis
    évasés de 4 px qui le raccordent au filet de la barre. L'onglet ne coupe plus ce qui dépasse :
    le trait vert est donc arrondi lui-même. */
