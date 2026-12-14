@@ -434,6 +434,10 @@ body:not(.version-web) .marque .logo { display: none; }
 /* Sans logo et sans étiquette : rien à gauche, « Nouveau » s'aligne sur le premier onglet. */
 body:not(.version-web) .marque:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
 .fichier { display: flex; align-items: center; gap: 7px; min-width: 0; }
+/* Windows, barre d'outils dans la barre de titre : l'icône de l'application en haut à gauche,
+   comme dans toutes les fenêtres Windows (18 px, comme dans la disposition « onglets »). */
+body.windows-outils.barre-titre-windows .barre-outils .marque { display: flex; margin-left: 2px; }
+body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; height: 18px; }
 /* État du fichier : « Modifié », « Pas encore enregistré », « ✓ Enregistré » */
 .etiquette-fichier {
   display: inline-flex;
