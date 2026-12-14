@@ -530,6 +530,12 @@ function majOnglets() {
     fermer.dataset.raccourci = "W";
     fermer.innerHTML = icone("fermer");
     el.append(nom, fermer);
+    // Windows : arrondis évasés au pied de l'onglet actif (voir style.css), cachés ailleurs.
+    for (const cote of ["gauche", "droite"]) {
+      const pied = document.createElement("span");
+      pied.className = "pied-onglet " + cote;
+      el.appendChild(pied);
+    }
     el.addEventListener("mousedown", (e) => {
       if (e.button === 0 && !e.target.closest(".fermer-onglet")) { e.preventDefault(); activerOnglet(o); }
     });

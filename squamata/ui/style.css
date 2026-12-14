@@ -323,7 +323,7 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
   -webkit-app-region: drag; app-region: drag; /* zones vides : déplacent la fenêtre */
 }
 .barre-titre::before { /* voile : la barre de titre un peu plus foncée que la barre d'outils */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0 0 1px; pointer-events: none; /* pas sur le filet du bas */
   background: rgba(0, 0, 0, 0.045);
 }
 :root[data-theme="sombre"] .barre-titre::before { background: rgba(0, 0, 0, 0.22); }
@@ -343,7 +343,38 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
   height: 32px; padding: 0 4px 0 12px; gap: 2px;
   border-radius: 8px 8px 0 0; font-size: 12px;
 }
-.barre-titre .onglet.actif { background: var(--fond-barre); border-color: transparent; font-weight: 400; }
+/* Filet gris autour de l'onglet actif et sous la barre de titre ; l'onglet actif, posé dessus,
+   l'interrompt et se fond dans la barre d'outils. */
+.barre-titre { box-shadow: inset 0 -1px 0 var(--bordure); }
+.barre-titre .onglet.actif { background: var(--fond-barre); border-color: var(--bordure); font-weight: 400; }
+/* Pied de l'onglet actif comme sous Windows 11 : coins de 8 px en haut, et en bas deux arrondis
+   évasés de 4 px qui le raccordent au filet de la barre. L'onglet ne coupe plus ce qui dépasse :
+   le trait vert est donc arrondi lui-même. */
+.pied-onglet { display: none; }
+.barre-titre .onglet { overflow: visible; }
+/* Trait vert : il remplace la bordure du haut et suit l'arrondi de 8 px, en s'affinant jusqu'aux
+   côtés gris (bande en dégradé dont on ne garde que la bordure, par un masque). */
+.barre-titre .onglet.actif::before {
+  top: -1px; left: -1px; right: -1px; height: 8px; box-sizing: border-box;
+  border: solid transparent; border-width: 2px 1px 0; border-radius: 8px 8px 0 0;
+  background: linear-gradient(90deg, #34d399, #0891b2) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+}
+.barre-titre .onglet.actif .pied-onglet {
+  /* 5 px : 4 px d'arrondi à l'extérieur + 1 px qui recouvre le bas de la bordure de l'onglet. */
+  display: block; position: absolute; bottom: 0; width: 5px; height: 5px;
+  background: inherit; /* même fond que l'onglet, dégradés des thèmes compris */
+  -webkit-mask: radial-gradient(circle at var(--centre), transparent 3.7px, #000 4.1px);
+  mask: radial-gradient(circle at var(--centre), transparent 3.7px, #000 4.1px);
+}
+.barre-titre .pied-onglet.gauche { left: -5px; --centre: 0 0; }   /* -4 px, plus la bordure de 1 px */
+.barre-titre .pied-onglet.droite { right: -5px; --centre: 100% 0; }
+.barre-titre .pied-onglet::before { /* filet gris de 1 px qui raccorde le côté de l'onglet au filet de la barre */
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at var(--centre), var(--bordure) 4.8px, transparent 5.2px);
+}
 .barre-titre .onglet:not(.actif):hover { background: rgba(127, 127, 127, 0.12); }
 .barre-titre .onglet:not(.actif)::after { /* filet à droite, caché à côté de l'onglet actif ou survolé */
   content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 1px;
@@ -352,12 +383,21 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .barre-titre .onglet:hover::after, .barre-titre .onglet:has(+ .onglet.actif)::after,
 .barre-titre .onglet:has(+ .onglet:hover)::after, .barre-titre .onglet:has(+ .nouvel-onglet)::after { display: none; }
 .barre-titre .fermer-onglet { width: 32px; height: 24px; border-radius: 4px; }
-.barre-titre .fermer-onglet .icone { width: 10px; height: 10px; }
+/* Croix et « + » : les icônes de Windows (Segoe Fluent Icons), aux tailles du TabView de Windows 11.
+   Les icônes de l'application, plus fines et avec des marges, y paraissaient trop petites. */
+.barre-titre .fermer-onglet .icone, .barre-titre .nouvel-onglet .icone { display: none !important; }
+.barre-titre .fermer-onglet::before, .barre-titre .nouvel-onglet::before {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-weight: normal; line-height: 1;
+}
+.barre-titre .fermer-onglet::before { content: "\E711"; font-size: 12px; }
+.barre-titre .nouvel-onglet::before { content: "\E710"; font-size: 14px; }
+/* Modifié : le point remplace la croix, qui revient au survol. */
+.barre-titre .onglet.modifie .fermer-onglet::before { display: none; }
+.barre-titre .onglet.modifie .fermer-onglet:hover::before { display: block; }
 .barre-titre .nouvel-onglet {
   align-self: flex-end; width: 32px; height: 24px; margin: 0 0 4px 4px; border-radius: 4px;
   color: var(--texte);
 }
-.barre-titre .nouvel-onglet .icone { width: 12px; height: 12px; }
 .boutons-fenetre { position: relative; display: flex; margin-left: auto; -webkit-app-region: no-drag; app-region: no-drag; }
 .bouton-fenetre {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0;
