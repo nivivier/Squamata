@@ -23,7 +23,8 @@ import time
 
 import webview
 
-from squamata import NOM, VERSION, associations, clic_droit, fichiers, parametres
+from squamata import (NOM, VERSION, associations, barre_titre_mac, barre_titre_windows, clic_droit,
+                      fichiers, parametres)
 from squamata.executeur import Executeur
 
 DOSSIER_UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
@@ -91,6 +92,9 @@ class Api:
 
     def __init__(self, fichier_initial=None):
         self._fenetre = None
+        self._barre_titre_mac = False  # macOS : barre d'outils fusionnée avec la barre de titre
+        self._barre_titre_windows = False  # Windows : onglets dans la barre de titre
+        self._fenetre_agrandie = False
         self._titre = "sans titre"
         self._modifie = False          # au moins un onglet a des modifications non enregistrées
         self._fermeture_autorisee = False
@@ -145,7 +149,25 @@ class Api:
             "modulesStandards": sorted(n for n in getattr(sys, "stdlib_module_names", MODULES_CONNUS)
                                        if not n.startswith("_")),
             "fichiers": [self._ouvrir_chemin(c) for c in chemins],
+            "barreTitreMac": self._barre_titre_mac,
+            "barreTitreWindows": self._barre_titre_windows,
         }
+
+    def commande_fenetre(self, action):
+        """Windows : boutons Réduire, Agrandir / Restaurer et Fermer dessinés par la page."""
+        if action == "reduire":
+            self._fenetre.minimize()
+        elif action == "agrandir":
+            if self._fenetre_agrandie:
+                self._fenetre.restore()
+            else:
+                self._fenetre.maximize()
+        elif action == "fermer":
+            self._fenetre.destroy()  # passe par _avant_fermeture (modifications non enregistrées)
+
+    def zones_barre(self, zones):
+        """macOS : boutons de la barre d'outils (le reste de la barre déplace la fenêtre)."""
+        barre_titre_mac.definir_zones(zones)
 
     # ------------------------------------------------------------------
     # Fichiers
@@ -531,9 +553,12 @@ def lancer(fichier=None):
     # pywebview remplacerait l'icône du Dock par ce PNG sans marge, plus grand que
     # les autres icônes (sous macOS et Windows, l'icône vient de l'application).
     icone = ICONE if sys.platform.startswith("linux") and os.path.exists(ICONE) else None
+    if sys.platform == "win32":
+        api._barre_titre_windows = barre_titre_windows.activer(fenetre, api)
     if sys.platform == "darwin":
         _cmd_w_pour_les_onglets()
         _ouvrir_les_documents_mac(api)
+        api._barre_titre_mac = barre_titre_mac.activer(fenetre)
 
     def ecouter_les_depots():
         # Le chemin des fichiers glissés n'est donné qu'aux écouteurs posés par pywebview.

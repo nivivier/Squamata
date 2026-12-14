@@ -166,6 +166,8 @@
 /* « fixed » : le dégradé suit la fenêtre, la barre d'outils et celle des onglets se raccordent. */
 :root[data-theme="fantaisie"] .barre-outils,
 :root[data-theme="fantaisie"] .barre-onglets,
+:root[data-theme="fantaisie"] .barre-titre,
+:root[data-theme="fantaisie"] .barre-titre .onglet.actif,
 :root[data-theme="fantaisie"] .entete-console {
   background: linear-gradient(90deg, #d8f4ec, #e2f0ff 50%, #fff3d4) fixed;
 }
@@ -233,6 +235,8 @@
 }
 :root[data-theme="squamata"] .barre-outils,
 :root[data-theme="squamata"] .barre-onglets,
+:root[data-theme="squamata"] .barre-titre,
+:root[data-theme="squamata"] .barre-titre .onglet.actif,
 :root[data-theme="squamata"] .entete-console {
   background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
 }
@@ -285,12 +289,16 @@ body {
 }
 body:not(.pret) { visibility: hidden; }
 .espace { flex: 1; }
+.barre-gauche { display: flex; align-items: center; gap: 6px; }
+#btn-executer, #btn-arreter { grid-column: 2; }
 [hidden] { display: none !important; }
 
 .barre-outils {
   height: var(--hauteur-barre);
   flex: none;
-  display: flex;
+  /* Trois colonnes : boutons de fichier à gauche, Exécuter au centre de la fenêtre. */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr; /* si la gauche manque de place, Exécuter se décale */
   align-items: center;
   gap: 6px;
   /* Une seule marge de 12 px dans l'en-tête : à gauche, à droite (Exécuter : 8 + 4), au-dessus des
@@ -298,6 +306,51 @@ body:not(.pret) { visibility: hidden; }
   padding: 4px 8px 0 12px;
   background: var(--fond-barre); /* pas de trait en bas : la barre des onglets la prolonge */
 }
+/* macOS, barre de titre fusionnée : place pour les boutons rouge, orange et vert à gauche, et autant
+   à droite pour qu'Exécuter reste au centre de la fenêtre. */
+body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-left: 84px; padding-right: 84px; }
+/* Boutons à la même hauteur que ceux de macOS (centrés dans les 52 px de la barre de titre). */
+body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
+/* Windows : barre de titre dessinée par la page (voir barre_titre_windows.py). Comme dans le
+   Bloc-notes : onglets en haut, l'onglet actif se fond dans la barre d'outils en dessous. */
+.barre-titre {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 40px;
+  background: var(--fond-barre);
+  -webkit-app-region: drag; app-region: drag; /* zones vides : déplacent la fenêtre */
+}
+.barre-titre::before { /* voile : la barre de titre un peu plus foncée que la barre d'outils */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: rgba(0, 0, 0, 0.045);
+}
+:root[data-theme="sombre"] .barre-titre::before { background: rgba(0, 0, 0, 0.22); }
+.logo-titre { position: relative; flex: none; align-self: center; width: 18px; height: 18px; margin: 0 6px 0 14px; }
+.emplacement-onglets { position: relative; flex: 0 1 auto; min-width: 0; display: flex; }
+.barre-titre #onglets {
+  flex: 0 1 auto; padding: 0 6px; align-items: flex-end;
+  -webkit-app-region: no-drag; app-region: no-drag;
+}
+.barre-titre .onglet { height: 34px; }
+.barre-titre .onglet.actif { background: var(--fond-barre); border-color: transparent; }
+.boutons-fenetre { position: relative; display: flex; margin-left: auto; -webkit-app-region: no-drag; app-region: no-drag; }
+.bouton-fenetre {
+  width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--texte);
+  font: 10px "Segoe Fluent Icons", "Segoe MDL2 Assets";
+}
+.bouton-fenetre:hover { background: rgba(127, 127, 127, 0.16); }
+.bouton-fenetre.fermer:hover { background: #c42b1c; color: #fff; }
+.bouton-fenetre .si-agrandie, body.fenetre-agrandie .bouton-fenetre .si-normale { display: none; }
+body.fenetre-agrandie .bouton-fenetre .si-agrandie { display: inline; }
+/* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait ;
+   la barre des onglets de l'éditeur n'a plus lieu d'être. */
+body.barre-titre-windows .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
+body.barre-titre-windows .barre-onglets { display: none; }
+body.barre-titre-windows #btn-plein-ecran-editeur { grid-column: 3; justify-self: end; margin-right: 4px; }
+body.console-plein-ecran .barre-titre, body.editeur-plein-ecran .barre-titre { display: none; }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
 .fichier:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
@@ -632,10 +685,14 @@ button { font: inherit; color: inherit; }
 .menu-element kbd { font-size: 11px; color: var(--texte-discret); }
 .menu-element svg.icone { width: 16px; height: 16px; flex: none; margin-right: -4px; color: var(--texte-doux); }
 .menu-separateur { border-top: 1px solid var(--bordure); margin: 4px 2px; }
-/* Fenêtre étroite : on garde seulement les icônes. */
+/* Pas la place de garder Exécuter au centre avec les textes : toute la barre passe en icônes seules
+   (classe posée par app.js, qui mesure). */
+.barre-outils.icones-seules .bouton-outil > span:last-child { display: none; }
+.barre-outils.icones-seules .bouton-outil { padding: 0 8px; }
+.barre-outils.icones-seules #btn-executer > span:not([data-icone]),
+.barre-outils.icones-seules #btn-arreter > span:not([data-icone]) { display: none; }
+.barre-outils.icones-seules #btn-executer, .barre-outils.icones-seules #btn-arreter { padding: 0 12px; }
 @media (max-width: 720px) {
-  .bouton-outil > span:last-child { display: none; }
-  .bouton-outil { padding: 0 8px; }
   /* Barre d'état : sans le curseur de zoom (les boutons − et + restent). */
   .barre-etat { gap: 10px; }
   #zoom-curseur { display: none; }
@@ -673,7 +730,7 @@ button { font: inherit; color: inherit; }
 .bouton.lien { border-color: transparent; background: transparent; color: var(--texte-doux); font-weight: 500; padding: 0 10px; }
 .bouton.lien:hover { background: var(--fond-survol); color: var(--texte); }
 .bouton svg.icone { width: 15px; height: 15px; }
-#btn-executer { margin-right: 4px; height: 32px; } /* même hauteur que les autres boutons */
+#btn-executer { height: 32px; } /* même hauteur que les autres boutons */
 .touche-bouton { font-size: 11px; font-weight: 500; opacity: 0.75; margin-left: -2px; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

@@ -169,6 +169,11 @@ def construire():
     with open(os.path.join(SORTIE, "infos-python.json"), "w", encoding="utf-8") as f:
         json.dump(infos_python(), f, ensure_ascii=False)
 
+    # Dernière version publiée, lue par la page de présentation (et plus tard par l'application
+    # pour signaler une mise à jour) : un tout petit fichier, à la place de l'API GitHub.
+    with open(os.path.join(SORTIE, "version.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": VERSION}, f)
+
     with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED) as z:
         for dossier, _, fichiers in os.walk(SORTIE):
             for nom in fichiers:
@@ -192,6 +197,9 @@ class Serveur(http.server.SimpleHTTPRequestHandler):
         if not os.environ.get("SANS_ENTETES"):
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        if self.path.split("?")[0].endswith("/version.json"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
         if "/pyodide/" not in self.path:
             self.send_header("Cache-Control", "no-store")
         super().end_headers()

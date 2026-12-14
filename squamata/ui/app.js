@@ -1349,6 +1349,32 @@ function majChemin(force = false) {
 }
 new ResizeObserver(() => { if (actif) majChemin(); }).observe($(".barre-etat"));
 
+/* Barre d'outils : Exécuter reste au centre de la fenêtre. Si les boutons de gauche, avec leur texte,
+   le poussent hors du centre, toute la barre passe en icônes seules. */
+function ajusterBarreOutils() {
+  const barre = $(".barre-outils");
+  const bouton = [$("#btn-executer"), $("#btn-arreter")].find((b) => !b.hidden);
+  if (!bouton) return;
+  barre.classList.remove("icones-seules");
+  const b = barre.getBoundingClientRect(), r = bouton.getBoundingClientRect();
+  const decalage = (r.left + r.right) / 2 - (b.left + b.right) / 2;
+  if (decalage > 3) barre.classList.add("icones-seules");
+  envoyerZonesBarre();
+}
+// macOS, barre de titre fusionnée : un clic hors des boutons de la barre déplace la fenêtre.
+// Python doit donc savoir où sont les boutons.
+function envoyerZonesBarre() {
+  if (!document.body.classList.contains("barre-titre-mac") || !api || !api.zones_barre) return;
+  const zones = [...document.querySelectorAll(".barre-outils button")]
+    .filter((b) => !b.hidden && b.offsetParent)
+    .map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+  api.zones_barre(zones);
+}
+new ResizeObserver(ajusterBarreOutils).observe($(".barre-outils"));
+// Le nom du fichier affiché à gauche (version web) ou le passage Exécuter ↔ Arrêter changent la place prise.
+new MutationObserver(ajusterBarreOutils).observe($(".barre-outils"),
+  { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+
 /* ------------------------------------------------------------------ *
  * Rappel d'enregistrer un fichier jamais enregistré                   *
  * ------------------------------------------------------------------ */
@@ -1384,6 +1410,8 @@ async function demarrer() {
   reglages = infos.reglages;
   document.body.classList.add("os-" + infos.plateforme);
   document.body.classList.toggle("version-web", !!infos.web);
+  document.body.classList.toggle("barre-titre-mac", !!infos.barreTitreMac);
+  if (infos.barreTitreWindows) activerBarreTitreWindows();
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
@@ -1405,6 +1433,7 @@ async function demarrer() {
   if (!onglets.length) creerOnglet();
   activerOnglet(onglets[Math.min(Math.max(0, infos.ongletActif || 0), onglets.length - 1)]);
   document.body.classList.add("pret");
+  ajusterBarreOutils();
   vue.focus();
 }
 
@@ -1418,6 +1447,20 @@ function etatOnglets() {
     })),
   };
 }
+
+/* Windows : les onglets montent dans la barre de titre dessinée par la page, comme dans le
+   Bloc-notes ; le bouton de plein écran de l'éditeur passe à droite de la barre d'outils. */
+function activerBarreTitreWindows() {
+  document.body.classList.add("barre-titre-windows");
+  $(".barre-titre").hidden = false;
+  $(".emplacement-onglets").appendChild($("#onglets"));
+  $(".barre-outils").appendChild($("#btn-plein-ecran-editeur"));
+  for (const b of document.querySelectorAll(".bouton-fenetre")) {
+    b.onclick = () => api && api.commande_fenetre && api.commande_fenetre(b.dataset.commande);
+  }
+}
+// Pour essayer cette disposition ailleurs (navigateur, Mac) : ajouter #barre-windows à l'adresse.
+if (location.hash === "#barre-windows") document.addEventListener("DOMContentLoaded", activerBarreTitreWindows);
 
 window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers };
 
