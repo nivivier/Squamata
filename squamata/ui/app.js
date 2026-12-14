@@ -1363,7 +1363,10 @@ function ajusterBarreOutils() {
   if (!bouton) return;
   barre.classList.remove("icones-seules");
   const b = barre.getBoundingClientRect(), r = bouton.getBoundingClientRect();
-  const decalage = (r.left + r.right) / 2 - (b.left + b.right) / 2;
+  // Centre de la zone utile (marges de gauche et de droite pas forcément égales).
+  const style = getComputedStyle(barre);
+  const gauche = b.left + parseFloat(style.paddingLeft), droite = b.right - parseFloat(style.paddingRight);
+  const decalage = (r.left + r.right) / 2 - (gauche + droite) / 2;
   if (decalage > 3) barre.classList.add("icones-seules");
   envoyerZonesBarre();
 }
@@ -1455,19 +1458,30 @@ function etatOnglets() {
   };
 }
 
-/* Windows : les onglets montent dans la barre de titre dessinée par la page, comme dans le
-   Bloc-notes ; sous la barre d'outils, un en-tête « Éditeur » comme celui de la console. */
-function activerBarreTitreWindows() {
-  document.body.classList.add("barre-titre-windows");
-  $(".barre-titre").hidden = false;
-  $(".emplacement-onglets").appendChild($("#onglets"));
-  $(".titre-editeur").hidden = false; // la barre des onglets devient l'en-tête « Éditeur »
+/* Windows : barre de titre dessinée par la page. Deux dispositions à l'essai :
+   - « onglets » : les onglets montent dans la barre de titre, comme dans le Bloc-notes ; sous la
+     barre d'outils, un en-tête « Éditeur » comme celui de la console ;
+   - « outils » : la barre d'outils devient la barre de titre, comme sur Mac (et la barre d'accès
+     rapide d'Office) ; les onglets restent au-dessus de l'éditeur. */
+const DISPOSITION_WINDOWS = "outils";
+function activerBarreTitreWindows(disposition = DISPOSITION_WINDOWS) {
+  document.body.classList.add("barre-titre-windows", "windows-" + disposition);
+  if (disposition === "outils") {
+    $(".barre-outils").appendChild($(".boutons-fenetre"));
+  } else {
+    $(".barre-titre").hidden = false;
+    $(".emplacement-onglets").appendChild($("#onglets"));
+    $(".titre-editeur").hidden = false;
+  }
   for (const b of document.querySelectorAll(".bouton-fenetre")) {
     b.onclick = () => api && api.commande_fenetre && api.commande_fenetre(b.dataset.commande);
   }
 }
-// Pour essayer cette disposition ailleurs (navigateur, Mac) : ajouter #barre-windows à l'adresse.
-if (location.hash === "#barre-windows") document.addEventListener("DOMContentLoaded", activerBarreTitreWindows);
+// Pour essayer ailleurs (navigateur, Mac) : ajouter #barre-windows ou #barre-windows-outils à l'adresse.
+if (location.hash.startsWith("#barre-windows")) {
+  document.addEventListener("DOMContentLoaded",
+    () => activerBarreTitreWindows(location.hash === "#barre-windows-outils" ? "outils" : "onglets"));
+}
 
 window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers };
 

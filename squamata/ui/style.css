@@ -406,16 +406,25 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .bouton-fenetre.fermer:hover { background: #c42b1c; color: #fff; }
 .bouton-fenetre .si-agrandie, body.fenetre-agrandie .bouton-fenetre .si-normale { display: none; }
 body.fenetre-agrandie .bouton-fenetre .si-agrandie { display: inline; }
+/* Disposition « outils » : la barre d'outils sert de barre de titre (ses parties vides déplacent
+   la fenêtre) ; les boutons de la fenêtre se collent à droite, sur toute sa hauteur. */
+body.windows-outils .barre-outils {
+  height: 48px; padding-top: 0; padding-right: 0;
+  -webkit-app-region: drag; app-region: drag;
+}
+body.windows-outils .barre-outils button, body.windows-outils .bouton-double,
+body.windows-outils .boutons-fenetre { -webkit-app-region: no-drag; app-region: no-drag; }
+body.windows-outils .boutons-fenetre { grid-column: 3; justify-self: end; align-self: stretch; }
 /* Thèmes fantaisie et Squamata : la barre de titre garde le dégradé du thème, mais l'onglet actif
    et la barre d'outils restent gris clair, comme dans les applications Windows. */
-:root[data-theme="fantaisie"] body.barre-titre-windows .barre-outils,
+:root[data-theme="fantaisie"] body.windows-onglets .barre-outils,
 :root[data-theme="fantaisie"] .barre-titre .onglet.actif,
-:root[data-theme="squamata"] body.barre-titre-windows .barre-outils,
+:root[data-theme="squamata"] body.windows-onglets .barre-outils,
 :root[data-theme="squamata"] .barre-titre .onglet.actif { background: #f6f7f9; }
 /* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait. */
-body.barre-titre-windows .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
+body.windows-onglets .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
 /* La barre des onglets de l'éditeur devient un en-tête « Éditeur », comme celui de la console. */
-body.barre-titre-windows .barre-onglets { padding-left: 18px; justify-content: space-between; }
+body.windows-onglets .barre-onglets { padding-left: 18px; justify-content: space-between; }
 body.console-plein-ecran .barre-titre, body.editeur-plein-ecran .barre-titre { display: none; }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
