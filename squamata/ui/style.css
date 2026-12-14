@@ -345,11 +345,10 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .bouton-fenetre.fermer:hover { background: #c42b1c; color: #fff; }
 .bouton-fenetre .si-agrandie, body.fenetre-agrandie .bouton-fenetre .si-normale { display: none; }
 body.fenetre-agrandie .bouton-fenetre .si-agrandie { display: inline; }
-/* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait ;
-   la barre des onglets de l'éditeur n'a plus lieu d'être. */
+/* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait. */
 body.barre-titre-windows .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
-body.barre-titre-windows .barre-onglets { display: none; }
-body.barre-titre-windows #btn-plein-ecran-editeur { grid-column: 3; justify-self: end; margin-right: 4px; }
+/* La barre des onglets de l'éditeur devient un en-tête « Éditeur », comme celui de la console. */
+body.barre-titre-windows .barre-onglets { padding-left: 18px; justify-content: space-between; }
 body.console-plein-ecran .barre-titre, body.editeur-plein-ecran .barre-titre { display: none; }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }

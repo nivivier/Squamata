@@ -1449,12 +1449,12 @@ function etatOnglets() {
 }
 
 /* Windows : les onglets montent dans la barre de titre dessinée par la page, comme dans le
-   Bloc-notes ; le bouton de plein écran de l'éditeur passe à droite de la barre d'outils. */
+   Bloc-notes ; sous la barre d'outils, un en-tête « Éditeur » comme celui de la console. */
 function activerBarreTitreWindows() {
   document.body.classList.add("barre-titre-windows");
   $(".barre-titre").hidden = false;
   $(".emplacement-onglets").appendChild($("#onglets"));
-  $(".barre-outils").appendChild($("#btn-plein-ecran-editeur"));
+  $(".titre-editeur").hidden = false; // la barre des onglets devient l'en-tête « Éditeur »
   for (const b of document.querySelectorAll(".bouton-fenetre")) {
     b.onclick = () => api && api.commande_fenetre && api.commande_fenetre(b.dataset.commande);
   }

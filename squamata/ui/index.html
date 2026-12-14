@@ -17,7 +17,13 @@
        barre_titre_windows.py. Ses parties vides déplacent la fenêtre (app-region: drag). -->
   <div class="barre-titre" hidden>
     <svg class="logo-titre" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="url(#degrade-logo)"/>
+      <!-- Dégradé propre à ce logo : celui de la barre d'outils n'est pas toujours affiché. -->
+      <defs>
+        <linearGradient id="degrade-logo-titre" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0891b2"/>
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#degrade-logo-titre)"/>
       <path d="M21.5 9.5c-1.6-1.4-3.6-2-5.6-2-3.4 0-5.9 1.9-5.9 4.6 0 5.7 11.8 3.1 11.8 8.3 0 2.6-2.5 4.1-5.8 4.1-2.3 0-4.4-.8-6-2.3"
             fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/>
     </svg>
@@ -75,6 +81,7 @@
     <section id="zone-editeur" aria-label="Éditeur de code">
       <div class="barre-onglets">
         <div id="onglets" role="tablist" aria-label="Fichiers ouverts"></div>
+        <span class="titre-console titre-editeur" hidden>Éditeur</span>
         <button class="bouton-icone petit" id="btn-plein-ecran-editeur" data-icone="plein-ecran" data-aide="Éditeur en plein écran"></button>
       </div>
       <div id="editeur"></div>
