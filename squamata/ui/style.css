@@ -167,7 +167,6 @@
 :root[data-theme="fantaisie"] .barre-outils,
 :root[data-theme="fantaisie"] .barre-onglets,
 :root[data-theme="fantaisie"] .barre-titre,
-:root[data-theme="fantaisie"] .barre-titre .onglet.actif,
 :root[data-theme="fantaisie"] .entete-console {
   background: linear-gradient(90deg, #d8f4ec, #e2f0ff 50%, #fff3d4) fixed;
 }
@@ -185,7 +184,7 @@
 /* border-box : sans cela, le dégradé se répète sous la bordure transparente (bandes sur les côtés). */
 :root[data-theme="fantaisie"] .bouton.principal { background: linear-gradient(135deg, #ff4fa3, #8b5cf6) border-box; }
 :root[data-theme="fantaisie"] .bouton.principal:hover { background: linear-gradient(135deg, #ff3593, #7c48f0) border-box; }
-:root[data-theme="fantaisie"] .logo { filter: hue-rotate(150deg) saturate(1.3); }
+:root[data-theme="fantaisie"] .logo, :root[data-theme="fantaisie"] .logo-titre { filter: hue-rotate(150deg) saturate(1.3); }
 :root[data-theme="fantaisie"] .segments.compact button.actif { color: var(--accent); }
 
 /* Thème Squamata : les couleurs du logo (vert émeraude, bleu canard, œil orange) et des écailles. */
@@ -236,7 +235,6 @@
 :root[data-theme="squamata"] .barre-outils,
 :root[data-theme="squamata"] .barre-onglets,
 :root[data-theme="squamata"] .barre-titre,
-:root[data-theme="squamata"] .barre-titre .onglet.actif,
 :root[data-theme="squamata"] .entete-console {
   background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
 }
@@ -408,6 +406,12 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .bouton-fenetre.fermer:hover { background: #c42b1c; color: #fff; }
 .bouton-fenetre .si-agrandie, body.fenetre-agrandie .bouton-fenetre .si-normale { display: none; }
 body.fenetre-agrandie .bouton-fenetre .si-agrandie { display: inline; }
+/* Thèmes fantaisie et Squamata : la barre de titre garde le dégradé du thème, mais l'onglet actif
+   et la barre d'outils restent gris clair, comme dans les applications Windows. */
+:root[data-theme="fantaisie"] body.barre-titre-windows .barre-outils,
+:root[data-theme="fantaisie"] .barre-titre .onglet.actif,
+:root[data-theme="squamata"] body.barre-titre-windows .barre-outils,
+:root[data-theme="squamata"] .barre-titre .onglet.actif { background: #f6f7f9; }
 /* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait. */
 body.barre-titre-windows .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
 /* La barre des onglets de l'éditeur devient un en-tête « Éditeur », comme celui de la console. */
