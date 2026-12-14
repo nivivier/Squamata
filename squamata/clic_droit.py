@@ -7,17 +7,52 @@ remet avec seulement les commandes d'édition, pour que l'élève s'y retrouve.
 Le menu n'apparaît que sur le code, la console et le champ de saisie : ailleurs,
 l'interface l'empêche (voir l'écouteur « contextmenu » dans ui/app.js).
 
+Sur le code, le menu propose aussi « Commenter » et « Décommenter ». La page indique où se trouve
+l'éditeur (definir_zone_editeur) et si le clic droit a eu lieu dessus (definir_clic_sur_code).
+
 Tout est protégé : si une version de pywebview change, on garde son comportement
 (pas de menu) plutôt que de planter.
 """
 
 import os
 import sys
+import threading
 
 JOURNAL = bool(os.environ.get("SQUAMATA_DEBUG_MENU"))  # affiche le contenu des menus
 
+COMMENTER, DECOMMENTER = "Commenter", "Décommenter"
 
-def activer():
+_fenetre = None
+_zone_editeur = (0.0, 0.0, 0.0, 0.0)  # x, y, largeur, hauteur (pixels CSS)
+_clic_sur_code = False
+_garder = []  # objets natifs à garder en vie
+
+
+def definir_zone_editeur(zone):
+    global _zone_editeur
+    _zone_editeur = tuple(float(v) for v in zone)
+
+
+def definir_clic_sur_code(oui):
+    global _clic_sur_code
+    _clic_sur_code = bool(oui)
+
+
+def _dans_l_editeur(x, y):
+    zx, zy, zl, zh = _zone_editeur
+    return zx <= x <= zx + zl and zy <= y <= zy + zh
+
+
+def _commenter(oui):
+    """Hors du fil de l'interface : run_js attend la page."""
+    if _fenetre is not None:
+        js = f"window.squamata.commenter({'true' if oui else 'false'})"
+        threading.Thread(target=_fenetre.run_js, args=(js,), daemon=True).start()
+
+
+def activer(fenetre=None):
+    global _fenetre
+    _fenetre = fenetre
     try:
         if sys.platform == "darwin":
             _macos()
@@ -44,6 +79,24 @@ def _macos():
 
     hote = cocoa.BrowserView.WebKitHost
 
+    class CibleMenuSquamata(AppKit.NSObject):
+        def commenter_(self, _element):
+            _commenter(True)
+
+        def decommenter_(self, _element):
+            _commenter(False)
+
+    cible = CibleMenuSquamata.alloc().init()
+    _garder.append(cible)
+
+    def sur_le_code(vue, event):
+        try:
+            p = vue.convertPoint_fromView_(event.locationInWindow(), None)
+            y = p.y if vue.isFlipped() else vue.frame().size.height - p.y
+            return _dans_l_editeur(p.x, y)
+        except Exception:
+            return False
+
     def willOpenMenu_withEvent_(self, menu, event):
         for item in list(menu.itemArray()):
             if JOURNAL:
@@ -57,6 +110,12 @@ def _macos():
         tout = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
             "Tout sélectionner", "selectAll:", "")
         menu.addItem_(tout)
+        if sur_le_code(self, event):
+            menu.addItem_(AppKit.NSMenuItem.separatorItem())
+            for titre, action in ((COMMENTER, "commenter:"), (DECOMMENTER, "decommenter:")):
+                element = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(titre, action, "")
+                element.setTarget_(cible)
+                menu.addItem_(element)
         _nettoyer_separateurs_mac(menu)
 
     hote.willOpenMenu_withEvent_ = objc.selector(
@@ -112,6 +171,8 @@ def _filtrer_menu_windows(sender, args):
                 print("menu :", nom, "|", elements[i].Label)
             if nom not in _WIN_A_GARDER and str(elements[i].Kind) != "Separator":
                 elements.RemoveAt(i)
+        if _clic_sur_code:
+            _ajouter_commenter_windows(sender, elements)
         # Séparateurs en trop (début, fin, doublons).
         i = 0
         while i < elements.Count:
@@ -123,6 +184,22 @@ def _filtrer_menu_windows(sender, args):
     except Exception as exc:
         if JOURNAL:
             print("menu non filtré :", exc)
+
+
+def _ajouter_commenter_windows(core, elements):
+    try:
+        from Microsoft.Web.WebView2.Core import CoreWebView2ContextMenuItemKind as Sorte
+
+        env = core.Environment
+        elements.Add(env.CreateContextMenuItem("", None, Sorte.Separator))
+        for titre, oui in ((COMMENTER, True), (DECOMMENTER, False)):
+            element = env.CreateContextMenuItem(titre, None, Sorte.Command)
+            element.CustomItemSelected += (lambda oui: lambda _s, _a: _commenter(oui))(oui)
+            _garder.append(element)
+            elements.Add(element)
+    except Exception as exc:
+        if JOURNAL:
+            print("Commenter / Décommenter indisponible :", exc)
 
 
 # ----------------------------------------------------------------------
@@ -160,7 +237,7 @@ def _menu_linux(vue):
     A = webkit.ContextMenuAction
     garder = {A.CUT, A.COPY, A.PASTE, A.DELETE, A.SELECT_ALL}
 
-    def menu(_vue, menu_contextuel, *_):
+    def menu(_vue, menu_contextuel, *autres):
         for element in list(menu_contextuel.get_items()):
             if not element.is_separator() and element.get_stock_action() not in garder:
                 menu_contextuel.remove(element)
@@ -177,6 +254,36 @@ def _menu_linux(vue):
         reste = menu_contextuel.get_items()
         if reste and reste[-1].is_separator():
             menu_contextuel.remove(reste[-1])
+        if _clic_linux_sur_code(autres):
+            _ajouter_commenter_linux(webkit, menu_contextuel)
         return not menu_contextuel.get_n_items()  # True : pas de menu du tout
 
     vue.connect("context-menu", menu)
+
+
+def _clic_linux_sur_code(autres):
+    """Position du clic (WebKitGTK 4 : l'évènement suit le menu ; sinon, l'info de la page)."""
+    for objet in autres:
+        if hasattr(objet, "get_coords"):
+            try:
+                ok, x, y = objet.get_coords()
+                if ok:
+                    return _dans_l_editeur(x, y)
+            except Exception:
+                pass
+    return _clic_sur_code
+
+
+def _ajouter_commenter_linux(webkit, menu_contextuel):
+    try:
+        from gi.repository import Gio
+
+        menu_contextuel.append(webkit.ContextMenuItem.new_separator())
+        for nom, titre, oui in (("commenter", COMMENTER, True), ("decommenter", DECOMMENTER, False)):
+            action = Gio.SimpleAction.new("squamata-" + nom, None)
+            action.connect("activate", (lambda oui: lambda *_: _commenter(oui))(oui))
+            _garder.append(action)
+            menu_contextuel.append(webkit.ContextMenuItem.new_from_gaction(action, titre, None))
+    except Exception as exc:
+        if JOURNAL:
+            print("Commenter / Décommenter indisponible :", exc)

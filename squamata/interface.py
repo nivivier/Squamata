@@ -165,6 +165,13 @@ class Api:
         elif action == "fermer":
             self._fenetre.destroy()  # passe par _avant_fermeture (modifications non enregistrées)
 
+    def zone_editeur(self, zone):
+        """Clic droit : position de l'éditeur, pour n'y proposer Commenter / Décommenter."""
+        clic_droit.definir_zone_editeur(zone)
+
+    def clic_droit_sur_code(self, oui):
+        clic_droit.definir_clic_sur_code(oui)
+
     def zones_barre(self, zones):
         """macOS : boutons de la barre d'outils (le reste de la barre déplace la fenêtre)."""
         barre_titre_mac.definir_zones(zones)
@@ -568,7 +575,7 @@ def lancer(fichier=None):
         fenetre.dom.document.events.drop += DOMEventHandler(api._fichiers_deposes, prevent_default=True)
 
     fenetre.events.loaded += ecouter_les_depots
-    clic_droit.activer()
+    clic_droit.activer(fenetre)
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
     webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, **_options_navigateur())
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui

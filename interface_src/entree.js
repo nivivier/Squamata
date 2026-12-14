@@ -4,7 +4,7 @@ export {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
   drawSelection, Decoration, highlightSpecialChars, placeholder, rectangularSelection,
 } from "@codemirror/view";
-export { history, defaultKeymap, historyKeymap, indentWithTab, toggleComment, undo, redo, selectAll } from "@codemirror/commands";
+export { history, defaultKeymap, historyKeymap, indentWithTab, toggleComment, lineComment, lineUncomment, undo, redo, selectAll } from "@codemirror/commands";
 export {
   indentOnInput, bracketMatching, indentUnit, syntaxHighlighting, HighlightStyle, syntaxTree,
 } from "@codemirror/language";

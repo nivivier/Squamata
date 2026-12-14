@@ -12,6 +12,7 @@ const {
   history, defaultKeymap, historyKeymap, indentWithTab, indentOnInput, bracketMatching, indentUnit,
   syntaxHighlighting, HighlightStyle, syntaxTree, autocompletion, completionKeymap, closeBrackets,
   closeBracketsKeymap, searchKeymap, highlightSelectionMatches, setDiagnostics, lintGutter, python, tags: t,
+  lineComment, lineUncomment, toggleComment,
 } = CM;
 
 let api = null;          // pont vers Python (pywebview.api)
@@ -423,7 +424,12 @@ function creerEditeur() {
         champErreur,
         phrases,
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap,
-                   ...completionKeymap, indentWithTab]),
+                   ...completionKeymap, indentWithTab,
+                   // Commenter : Ctrl/Cmd + / est déjà dans defaultKeymap, mais sur un clavier
+                   // suisse, « / » se tape Maj + 7, et CodeMirror le lit comme Maj + 7 (Chrome,
+                   // Edge) ou comme Maj + / (Safari et l'app Mac : code de touche de « / »).
+                   { key: "Mod-Shift-7", run: toggleComment },
+                   { key: "Mod-Shift-/", run: toggleComment }]),
         EditorView.updateListener.of((maj) => {
           if (maj.docChanged) {
             actif.modifieDepuisRappel = true;
@@ -1422,6 +1428,7 @@ async function demarrer() {
   document.body.classList.toggle("barre-titre-mac", !!infos.barreTitreMac);
   if (infos.barreTitreWindows) activerBarreTitreWindows();
   if (infos.enregistrerSous === false) $("#btn-plus-enregistrer").hidden = true;
+  envoyerZoneEditeur();
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
@@ -1483,7 +1490,28 @@ if (location.hash.startsWith("#barre-windows")) {
     () => activerBarreTitreWindows(location.hash === "#barre-windows-outils" ? "outils" : "onglets"));
 }
 
-window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers };
+/* Commenter / Décommenter : entrées du clic droit sur le code (voir clic_droit.py). Le raccourci
+   Ctrl/Cmd + / (alterner) vient des raccourcis par défaut de CodeMirror. Commenter ajoute « # »
+   devant chaque ligne sélectionnée ; décommenter retire le « # » du début de ligne, s'il y en a un. */
+function commenter(oui) {
+  if (!vue) return;
+  (oui ? lineComment : lineUncomment)(vue);
+  vue.focus();
+}
+// Le menu du clic droit est celui du système : Python doit savoir si le clic est sur le code.
+// - zone de l'éditeur (macOS, Linux : le menu s'ouvre dès l'appui, on compare la position) ;
+// - « clic droit sur le code ou non », envoyé à l'appui (Windows : le menu s'ouvre au relâchement).
+function envoyerZoneEditeur() {
+  if (!api || !api.zone_editeur) return;
+  const r = $("#editeur").getBoundingClientRect();
+  api.zone_editeur([r.left, r.top, r.width, r.height]);
+}
+new ResizeObserver(envoyerZoneEditeur).observe($("#editeur"));
+document.addEventListener("mousedown", (e) => {
+  if (e.button === 2 && api && api.clic_droit_sur_code) api.clic_droit_sur_code(!!e.target.closest("#editeur"));
+}, true);
+
+window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers, commenter };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });
