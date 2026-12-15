@@ -22,9 +22,24 @@ def main():
 
         sys.exit(attendre_puis_executer())
 
+    fichier = sys.argv[1] if len(sys.argv) > 1 else None
+    # Windows, Linux : double-clic sur un .py alors que Squamata est ouvert → le fichier
+    # arrive dans un onglet de la fenêtre ouverte, au lieu d'ouvrir une deuxième fenêtre.
+    if fichier and sys.platform != "darwin":
+        from squamata import instance_unique
+
+        if sys.platform == "win32":
+            try:  # la fenêtre ouverte aura le droit de passer devant (c'est nous que l'élève a lancés)
+                import ctypes
+
+                ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
+            except Exception:
+                pass
+        if instance_unique.transmettre([fichier]):
+            sys.exit(0)
+
     from squamata.interface import lancer
 
-    fichier = sys.argv[1] if len(sys.argv) > 1 else None
     lancer(fichier)
 
 

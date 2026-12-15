@@ -126,6 +126,11 @@
         if (info.fichier.startsWith(DOSSIER_ELEVE)) info.refFichier = refsExecutees[info.nomFichier];
       }
       envoyerALInterface([["erreur", info]]);
+    } else if (m.type === "fichiers") {
+      // Fichiers ouverts dans d'autres onglets que le programme a modifiés (open(..., "w")).
+      if (m.numero !== numero) return;
+      envoyerALInterface([["fichiers", Object.entries(m.fichiers).map(
+        ([nom, contenu]) => ({ nom, ref: refsExecutees[nom], contenu }))]]);
     } else if (m.type === "sansSaisie") {
       if (m.numero !== numero) return;
       envoyerALInterface([["texte",
@@ -346,21 +351,25 @@
         }
       } else {
         // Firefox, Safari : le fichier va dans le dossier Téléchargements.
+        // On ne sait pas si l'élève valide ou annule la fenêtre du navigateur qui peut
+        // s'ouvrir : pas de coche « enregistré » (telecharge).
         telecharger(propose, contenu);
-        resultat = { nom: propose, ref: null };
+        resultat = { nom: propose, ref: null, telecharge: true };
       }
       setTimeout(sauverBrouillon, 0);
       return resultat;
     },
 
     executer(ref, contenu, nom) {
-      // Les autres onglets vont aussi sur le disque de Python : le programme peut les importer.
+      // Les autres onglets vont aussi sur le disque de Python : le programme peut les importer
+      // (outils.py) ou les ouvrir (open("donnees.txt")), et ses modifications reviennent dans
+      // les onglets à la fin (voir « fichiers » plus haut).
       nomExecute = nomPourPython(nom);
       refsExecutees = {};
       const autres = {};
       const etat = window.squamata && window.squamata.etatOnglets ? window.squamata.etatOnglets() : { onglets: [] };
       for (const o of etat.onglets) {
-        if (o.nom === nom || nomPourPython(o.nom) !== o.nom || o.nom === nomExecute) continue;
+        if (o.nom === nom || !/^[^/\\]+\.[^/\\.]+$/.test(o.nom) || o.nom === nomExecute) continue;
         autres[o.nom] = o.contenu;
         if (o.ref) refsExecutees[o.nom] = o.ref;
       }

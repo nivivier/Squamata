@@ -138,11 +138,38 @@ def _explication(exc, chemin):
     return info
 
 
-def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
+TAILLE_MAX_ONGLET = 1_000_000  # au-delà, un fichier créé par le programme n'est pas ouvert
+
+
+def _fichiers_texte(dossier):
+    """{nom: contenu} des fichiers texte du dossier (pas les sous-dossiers comme __pycache__)."""
+    resultat = {}
+    for nom in os.listdir(dossier):
+        chemin = os.path.join(dossier, nom)
+        if os.path.isfile(chemin) and os.path.getsize(chemin) <= TAILLE_MAX_ONGLET:
+            contenu = _relire(chemin)
+            if contenu is not None:
+                resultat[nom] = contenu
+    return resultat
+
+
+def _relire(chemin):
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError):  # fichier supprimé, ou devenu binaire
+        return None
+
+
+def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler, js_fichiers=None):
     """Exécute le programme de l'élève et renvoie le code de sortie (0 si tout va bien).
 
     autres : les autres onglets ouverts ({nom: contenu}, en JSON) ; ils sont écrits
-    à côté du programme, qui peut donc les importer (import outils).
+    à côté du programme, qui peut donc les importer (import outils) ou les ouvrir
+    (open("donnees.txt")).
+    js_fichiers(json) : appelée à la fin avec les fichiers texte que le programme a
+    modifiés ou créés ({nom: nouveau contenu}) : la page met leurs onglets à jour, ou
+    ouvre un onglet pour un fichier qui n'en a pas.
     """
     _remettre_a_neuf()
     dossier = "/home/pyodide/eleve"
@@ -150,10 +177,12 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
     for ancien in os.listdir(dossier):  # fichiers d'onglets fermés depuis
         if ancien.endswith(".py"):
             os.remove(os.path.join(dossier, ancien))
+    ecrits = {}
     for nom_autre, contenu in json.loads(autres).items():
-        if os.path.basename(nom_autre) == nom_autre and nom_autre.endswith(".py"):
+        if os.path.basename(nom_autre) == nom_autre and nom_autre not in (".", ".."):
             with open(os.path.join(dossier, nom_autre), "w", encoding="utf-8") as f:
                 f.write(contenu)
+            ecrits[nom_autre] = contenu
     chemin = os.path.join(dossier, nom or "sans_titre.py")
     # Le fichier est écrit sur le disque virtuel : les explications d'erreur
     # y relisent les lignes de code (module linecache).
@@ -162,6 +191,7 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
     # Python reste chargé entre deux exécutions : sans cela, les explications
     # liraient les lignes de la version précédente du programme.
     linecache.clearcache()
+    avant = _fichiers_texte(dossier)  # dont ceux laissés par les programmes précédents
 
     sortie = _Sortie(js_ecrire)
     anciens = sys.stdout, sys.stderr, sys.stdin, builtins.input
@@ -198,3 +228,9 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler):
         return 1
     finally:
         sys.stdout, sys.stderr, sys.stdin, builtins.input = anciens
+        if js_fichiers is not None:
+            apres = _fichiers_texte(dossier)
+            modifies = {n: c for n, c in apres.items()
+                        if n != os.path.basename(chemin) and avant.get(n) != c}
+            if modifies:
+                js_fichiers(json.dumps(modifies))

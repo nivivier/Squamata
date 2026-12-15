@@ -90,7 +90,8 @@ function lancer(message) {
   let code = 1;
   try {
     code = executer(message.source, message.nom, message.autres || "{}", ecrire, lireLigne,
-                    (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info), numero }); });
+                    (info) => { envoyerTexte(); postMessage({ type: "erreur", info: JSON.parse(info), numero }); },
+                    (fichiers) => postMessage({ type: "fichiers", fichiers: JSON.parse(fichiers), numero }));
   } catch (e) {
     ecrire("\n" + String(e) + "\n");
   }

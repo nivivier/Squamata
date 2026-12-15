@@ -12,7 +12,7 @@ const {
   history, defaultKeymap, historyKeymap, indentWithTab, indentOnInput, bracketMatching, indentUnit,
   syntaxHighlighting, HighlightStyle, syntaxTree, autocompletion, completionKeymap, closeBrackets,
   closeBracketsKeymap, searchKeymap, highlightSelectionMatches, setDiagnostics, lintGutter, python, tags: t,
-  lineComment, lineUncomment, toggleComment,
+  lineComment, lineUncomment, toggleComment, undo, redo,
 } = CM;
 
 let api = null;          // pont vers Python (pywebview.api)
@@ -46,8 +46,11 @@ const ICONES = {
   moins: '<path d="M5 12h14"/>',
   "console-bas": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>',
   "console-droite": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+  annuler: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  refaire: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   "fichiers-colonne": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   "fichiers-onglets": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>',
+  "mise-a-jour": '<circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>',
   "plein-ecran": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   auto: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   clair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
@@ -484,8 +487,6 @@ function activerOnglet(o) {
     actif = o;
     vue.setState(o.etat);
     vue.scrollDOM.scrollTop = o.defilement;
-    clearTimeout(minuteurEnregistre);
-    minuteurEnregistre = null;
     majOnglets();
     majModification();
   }
@@ -524,7 +525,7 @@ function majOnglets() {
   for (const o of onglets) {
     const el = document.createElement("div");
     el.className = "onglet" + (o === actif ? " actif" : "") + (estModifie(o) ? " modifie" : "")
-      + (o.erreur ? " avec-erreur" : "");
+      + (o.confirme && !estModifie(o) ? " enregistre" : "") + (o.erreur ? " avec-erreur" : "");
     el.setAttribute("role", "tab");
     el.setAttribute("aria-selected", o === actif);
     el.dataset.aide = o.erreur ? o.nom + " : contient une erreur" : o.nom;
@@ -573,26 +574,15 @@ function majOnglets() {
   if (elActif) elActif.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-/* État du fichier affiché à côté de son nom :
- *   « Modifié »               : changements depuis le dernier enregistrement ;
- *   « ✓ Enregistré »          : confirmation pendant 2 secondes après un enregistrement. */
-let minuteurEnregistre = null;
+/* État du fichier, dans son onglet (ou sa ligne de la colonne), à la place de la croix :
+ *   point orange : modifié depuis le dernier enregistrement (le bouton Enregistrer est
+ *                  aussi en orange) ;
+ *   coche verte  : confirmation, pendant 2 secondes après un enregistrement. */
 let signalPrecedent = "";
 
 function majModification() {
   const modifie = estModifie();
-  const etiquette = $("#etat-fichier");
-  if (modifie) {
-    clearTimeout(minuteurEnregistre);
-    minuteurEnregistre = null;
-    // Fichier jamais enregistré : pas d'étiquette (l'onglet et le bouton Enregistrer le montrent).
-    etiquette.className = "etiquette-fichier";
-    etiquette.textContent = "Modifié";
-    etiquette.title = "Tes dernières modifications ne sont pas enregistrées.";
-    etiquette.hidden = !actif.aUnFichier;
-  } else if (!minuteurEnregistre) {
-    etiquette.hidden = true;
-  }
+  if (modifie && actif.confirme) finirConfirmation(actif);
   $("#groupe-enregistrer").classList.toggle("a-enregistrer", modifie);
   majChemin();
   const el = $("#onglets .onglet.actif");
@@ -607,17 +597,16 @@ function majModification() {
   }
 }
 
-function confirmerEnregistrement() {
-  const etiquette = $("#etat-fichier");
-  clearTimeout(minuteurEnregistre);
-  etiquette.className = "etiquette-fichier ok";
-  etiquette.textContent = "Enregistré";
-  etiquette.title = "";
-  etiquette.hidden = false;
-  minuteurEnregistre = setTimeout(() => {
-    minuteurEnregistre = null;
-    majModification();
-  }, 2000);
+function confirmerEnregistrement(o) {
+  clearTimeout(o.confirme);
+  o.confirme = setTimeout(() => finirConfirmation(o), 2000);
+  majOnglets();
+}
+function finirConfirmation(o) {
+  clearTimeout(o.confirme);
+  o.confirme = null;
+  const el = $("#onglets").children[onglets.indexOf(o)];
+  if (el) el.classList.remove("enregistre");
 }
 
 function marquerEnregistre(o, r) {
@@ -1038,7 +1027,9 @@ async function enregistrer(sous = false, o = actif) {
     else { autre.ref = null; autre.aUnFichier = false; }
   }
   marquerEnregistre(o, r);
-  if (o === actif) confirmerEnregistrement();
+  // Version web sans accès aux fichiers (Firefox, Safari) : un simple téléchargement, dont
+  // on ne voit pas la fin. Pas de coche verte, elle arriverait avant la fenêtre du navigateur.
+  if (!r.telecharge) confirmerEnregistrement(o);
   return true;
 }
 
@@ -1121,9 +1112,33 @@ function recevoir(evenements) {
       valeur.onglet = cible && onglets.includes(cible) && valeur.ligne ? cible : null;
       carteErreur(valeur);
       if (valeur.onglet) afficherErreurEditeur(valeur, valeur.onglet);
-    } else if (genre === "fin") finExecution(valeur);
+    } else if (genre === "fichiers") remplacerContenus(valeur);
+    else if (genre === "fin") finExecution(valeur);
   }
   return true;
+}
+
+/* Version web : fichiers que le programme a modifiés ou créés (open("donnees.txt", "w")).
+   - Fichier ouvert dans un onglet : l'onglet prend le nouveau contenu, comme une
+     modification faite au clavier (point orange, Ctrl/Cmd + Z revient en arrière).
+   - Fichier sans onglet : un onglet s'ouvre à côté, pas encore enregistré (point orange),
+     sans quitter le programme affiché. */
+function remplacerContenus(fichiers) {
+  for (const f of fichiers) {
+    const parNom = onglets.filter((o) => o.ref == null && o.nom === f.nom);
+    const o = onglets.find((x) => x.ref != null && x.ref === f.ref) || (parNom.length === 1 ? parNom[0] : null);
+    if (!o) {
+      const nouveau = creerOnglet({ nom: f.nom, contenu: f.contenu });
+      nouveau.docEnregistre = EditorState.create({ doc: "" }).doc;
+      continue;
+    }
+    if (contenu(o) === f.contenu) continue;
+    const changement = { changes: { from: 0, to: etatDe(o).doc.length, insert: f.contenu } };
+    if (o === actif) vue.dispatch(changement);
+    else o.etat = o.etat.update(changement).state;
+  }
+  majOnglets();
+  majModification();
 }
 
 /* Appelée par Python quand on ferme la fenêtre avec des modifications non enregistrées. */
@@ -1334,6 +1349,89 @@ function changerTaille(delta) {
     sep.addEventListener("pointerup", finir, { once: true });
   });
 })();
+
+/* ------------------------------------------------------------------ *
+ * Version : nouvelle version disponible, fenêtre « À propos »         *
+ * ------------------------------------------------------------------ */
+let infosMaj = null;  // {actuelle, derniere, plusRecente, verifier} (application installée)
+
+async function verifierMiseAJour() {
+  try { infosMaj = await api.mise_a_jour(); } catch (e) { return; }
+  const pastille = $("#badge-version .pastille-maj");
+  pastille.hidden = !infosMaj.plusRecente;
+  $("#badge-version").dataset.aide = infosMaj.plusRecente
+    ? `Nouvelle version disponible : Squamata ${infosMaj.derniere}`
+    : `Squamata ${infos.version} · Python ${infos.python}`;
+}
+
+function aPropos() {
+  const d = document.createElement("div");
+  d.className = "dialogue a-propos";
+  d.setAttribute("role", "dialog");
+  d.setAttribute("aria-label", "À propos de Squamata");
+  // Titre : « Squamata », dont le S est le logo.
+  d.insertAdjacentHTML("beforeend", `<h2 class="nom-logo" aria-label="Squamata"><span aria-hidden="true">quamata</span></h2><dl>
+    <dt>Version actuelle</dt><dd class="actuelle"></dd>
+    <dt>Dernière version</dt><dd class="derniere"></dd>
+    <dt class="ecart">Python</dt><dd class="python ecart"></dd></dl>
+    <label class="choix-verifier" hidden><input type="checkbox"> Vérifier chaque jour s'il y a une nouvelle version</label>
+    <div class="pied-dialogue"></div>`);
+  // Le serpent seul (sans le carré), recadré sur son tracé, dans la couleur du texte.
+  const serpent = $("#badge-version svg path").getAttribute("d");
+  $(".nom-logo", d).insertAdjacentHTML("afterbegin",
+    `<svg viewBox="7.8 6.6 15.7 19.8" aria-hidden="true"><path transform="translate(.2 .8)" d="${serpent}"/></svg>`);
+  $(".actuelle", d).textContent = infos.version;
+  $(".python", d).textContent = infos.python;
+  const derniere = $(".derniere", d), pied = $(".pied-dialogue", d);
+  const bouton = (texte, style, action) => {
+    const b = document.createElement("button");
+    b.className = "bouton " + style;
+    b.textContent = texte;
+    b.onclick = action;
+    pied.appendChild(b);
+  };
+  const ouvrirGithub = () => (api.ouvrir_page_telechargement ? api.ouvrir_page_telechargement()
+    : window.open("https://github.com/nivivier/Squamata/releases/latest", "_blank", "noopener"));
+  if (!api.mise_a_jour) {
+    derniere.innerHTML = '<span class="a-jour">✓ toujours à jour</span>';  // version web
+  } else if (infosMaj && infosMaj.plusRecente) {
+    derniere.innerHTML = '<span class="nouvelle"></span>';
+    $(".nouvelle", derniere).textContent = infosMaj.derniere + " · nouvelle";
+  } else if (infosMaj && !infosMaj.verifier) {
+    derniere.innerHTML = '<span class="discret">vérification désactivée</span>';
+  } else if (infosMaj && infosMaj.derniere) {
+    derniere.innerHTML = '<span class="a-jour">✓ tu as la dernière</span>';
+  } else {
+    derniere.innerHTML = '<span class="discret">pas encore vérifiée</span>';
+  }
+  if (api.mise_a_jour) {
+    const choix = $(".choix-verifier", d);
+    choix.hidden = false;
+    $("input", choix).checked = reglages.verifier_mises_a_jour !== false;
+    $("input", choix).onchange = async (e) => {
+      reglages.verifier_mises_a_jour = e.target.checked;
+      await api.changer_reglages({ verifier_mises_a_jour: e.target.checked });
+      await verifierMiseAJour();
+      aPropos();  // réaffiche avec le nouvel état
+    };
+  }
+  if (infosMaj && infosMaj.plusRecente) {
+    bouton("Plus tard", "lien", fermerDialogue);
+    bouton("Télécharger la " + infosMaj.derniere, "principal", () => { ouvrirGithub(); fermerDialogue(); });
+  } else {
+    bouton("Voir sur GitHub", "lien", ouvrirGithub);
+    bouton("Fermer", "principal", fermerDialogue);
+  }
+  ouvrirDialogue(d);
+}
+
+/* Annuler / Refaire (écran tactile) : le bouton ne prend pas le focus, sinon le clavier
+   de l'écran se fermerait à chaque appui. */
+for (const [id, commande] of [["#btn-annuler", undo], ["#btn-refaire", redo]]) {
+  $(id).addEventListener("pointerdown", (e) => e.preventDefault());
+  $(id).addEventListener("mousedown", (e) => e.preventDefault());
+  $(id).onclick = () => commande(vue);
+}
 
 /* Largeur de la colonne des fichiers, avec son séparateur. */
 (function () {
@@ -1549,6 +1647,9 @@ async function demarrer() {
   envoyerZoneEditeur();
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
+  $("#badge-version").onclick = aPropos;
+  // Nouvelle version ? (application installée ; la version web est toujours la dernière)
+  if (api.mise_a_jour) setTimeout(verifierMiseAJour, 3000);
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
   if (!api.fichiers_recents) $("#btn-recents").hidden = true;
   cheminDisponible = !!api.montrer_dans_dossier;
@@ -1592,7 +1693,7 @@ const DISPOSITION_WINDOWS = "outils";
 function activerBarreTitreWindows(disposition = DISPOSITION_WINDOWS) {
   document.body.classList.add("barre-titre-windows", "windows-" + disposition);
   if (disposition === "outils") {
-    $(".barre-outils").appendChild($(".boutons-fenetre"));
+    $(".droite-barre").appendChild($(".boutons-fenetre"));
   } else {
     $(".barre-titre").hidden = false;
     $(".emplacement-onglets").appendChild($("#onglets"));

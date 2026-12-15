@@ -25,6 +25,9 @@ DEFAUTS = {
     "largeur_fichiers": 170,  # largeur de la colonne des fichiers, en pixels
     "theme": "auto",  # "auto" (comme le système), "clair", "sombre", "fantaisie" ou "squamata"
     "dernier_dossier": "",
+    "verifier_mises_a_jour": True,  # une fois par jour, voir mises_a_jour.py
+    "date_verification": "",  # jour de la dernière vérification réussie (AAAA-MM-JJ)
+    "derniere_version": "",  # dernière version publiée, lue ce jour-là
 }
 
 

@@ -416,7 +416,8 @@ body.windows-outils .barre-outils {
 }
 body.windows-outils .barre-outils button, body.windows-outils .bouton-double,
 body.windows-outils .boutons-fenetre { -webkit-app-region: no-drag; app-region: no-drag; }
-body.windows-outils .boutons-fenetre { grid-column: 3; justify-self: end; align-self: stretch; }
+body.windows-outils .boutons-fenetre { align-self: stretch; }
+body.windows-outils .droite-barre { -webkit-app-region: no-drag; app-region: no-drag; }
 /* Thèmes fantaisie et Squamata : la barre de titre garde le dégradé du thème, mais l'onglet actif
    et la barre d'outils restent gris clair, comme dans les applications Windows. */
 :root[data-theme="fantaisie"] body.windows-onglets .barre-outils,
@@ -430,37 +431,14 @@ body.windows-onglets .barre-onglets { padding-left: 18px; justify-content: space
 body.console-plein-ecran .barre-titre, body.editeur-plein-ecran .barre-titre { display: none; }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
-.fichier:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
 .logo { width: 26px; height: 26px; flex: none; }
 body:not(.version-web) .marque .logo { display: none; }
-/* Sans logo et sans étiquette : rien à gauche, « Nouveau » s'aligne sur le premier onglet. */
-body:not(.version-web) .marque:not(:has(.etiquette-fichier:not([hidden]))) { display: none; }
-.fichier { display: flex; align-items: center; gap: 7px; min-width: 0; }
+/* Sans logo : rien à gauche, « Nouveau » s'aligne sur le premier onglet. */
+body:not(.version-web) .marque { display: none; }
 /* Windows, barre d'outils dans la barre de titre : l'icône de l'application en haut à gauche,
    comme dans toutes les fenêtres Windows (18 px, comme dans la disposition « onglets »). */
 body.windows-outils.barre-titre-windows .barre-outils .marque { display: flex; margin-left: 2px; }
 body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; height: 18px; }
-/* État du fichier : « Modifié », « Pas encore enregistré », « ✓ Enregistré » */
-.etiquette-fichier {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 21px;
-  padding: 0 8px;
-  border-radius: 11px;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex: none;
-  color: var(--attention);
-  background: rgba(217, 119, 6, 0.13);
-  animation: apparition 0.18s ease-out;
-}
-.etiquette-fichier::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.etiquette-fichier.ok { color: var(--succes); background: rgba(31, 157, 85, 0.13); }
-.etiquette-fichier.ok::before { content: "✓"; width: auto; height: auto; background: none; font-size: 12px; }
-:root[data-theme="sombre"] .etiquette-fichier { background: rgba(240, 160, 48, 0.16); }
-:root[data-theme="sombre"] .etiquette-fichier.ok { background: rgba(47, 184, 106, 0.16); }
 .groupe-boutons {
   display: flex;
   gap: 2px;
@@ -561,6 +539,17 @@ body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; h
 }
 .onglet.modifie .fermer-onglet:hover .icone { display: block; }
 .onglet.modifie .fermer-onglet:hover::after { display: none; }
+/* Enregistré : une coche verte à la place du point, 2 secondes (la croix revient au survol). */
+.onglet.enregistre .fermer-onglet { opacity: 1; }
+.onglet.enregistre .fermer-onglet .icone { display: none; }
+.onglet.enregistre .fermer-onglet::after {
+  content: "✓"; color: var(--succes); font-size: 13px; font-weight: 700; line-height: 1;
+  animation: apparition 0.18s ease-out;
+}
+.onglet.enregistre .fermer-onglet:hover .icone { display: block; }
+.onglet.enregistre .fermer-onglet:hover::after { display: none; }
+.barre-titre .onglet.enregistre .fermer-onglet::before { display: none; }
+.barre-titre .onglet.enregistre .fermer-onglet:hover::before { display: block; }
 .nouvel-onglet { align-self: center; margin-left: 3px; color: var(--texte-doux); }
 .nouvel-onglet .icone { width: 15px; height: 15px; }
 .nouvel-onglet:hover { color: var(--texte); background: rgba(127, 127, 127, 0.14); }
@@ -723,9 +712,15 @@ body.fichiers-colonne .barre-onglets { padding-left: 18px; } /* « ÉDITEUR », 
 /* Même gris que les icônes des thèmes (.segments.compact) : discret, net au survol. */
 .badge-version {
   display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums;
-  color: var(--texte-discret); opacity: 0.45; transition: opacity 0.15s;
+  border: none; background: none; padding: 0; font: inherit; cursor: pointer;
+  color: var(--texte-discret);
 }
-.badge-version:hover { opacity: 1; }
+/* Logo et numéro estompés ; la pastille orange (nouvelle version) reste bien visible. */
+.badge-version > :not(.pastille-maj) { opacity: 0.45; transition: opacity 0.15s; }
+.badge-version:hover > * { opacity: 1; }
+.pastille-maj { display: inline-flex; color: var(--attention); }
+.pastille-maj[hidden] { display: none; }
+.pastille-maj svg.icone { width: 13px; height: 13px; stroke-width: 2.4; }
 .badge-version svg { width: 12px; height: 12px; overflow: visible; }
 .badge-version rect { fill: none; stroke: currentColor; stroke-width: 2.4; }
 .badge-version path { fill: currentColor; }
@@ -817,13 +812,15 @@ button { font: inherit; color: inherit; }
 .bouton-fleche svg.icone { width: 13px; height: 13px; }
 .bouton-fleche:hover, .bouton-fleche.ouverte { background: var(--fond-survol); color: var(--texte); }
 /* « Enregistrer » ressort tant qu'il y a quelque chose à enregistrer. */
-.bouton-double.a-enregistrer { background: rgba(217, 119, 6, 0.13); }
+/* Fonds opaques (pas de transparence) : lisibles sur les dégradés des thèmes colorés. */
+:root { --fond-a-enregistrer: #fdecd6; --fond-a-enregistrer-survol: #fbdcb4; }
+:root[data-theme="sombre"] { --fond-a-enregistrer: #45321b; --fond-a-enregistrer-survol: #574025; }
+.bouton-double.a-enregistrer { background: var(--fond-a-enregistrer); }
 .bouton-double.a-enregistrer .bouton-outil { color: var(--attention); font-weight: 600; }
 .bouton-double.a-enregistrer .bouton-fleche { color: var(--attention); }
-.bouton-double.a-enregistrer .bouton-outil:hover, .bouton-double.a-enregistrer .bouton-fleche:hover { background: rgba(217, 119, 6, 0.1); }
-:root[data-theme="sombre"] .bouton-double.a-enregistrer { background: rgba(240, 160, 48, 0.16); }
+.bouton-double.a-enregistrer .bouton-outil:hover, .bouton-double.a-enregistrer .bouton-fleche:hover { background: var(--fond-a-enregistrer-survol); }
 /* Rappel d'enregistrer (fichier jamais enregistré) : le bouton et le point de l'onglet s'allument. */
-@keyframes rappel-bouton { 0%, 100% { background: rgba(217, 119, 6, 0.13); } 35% { background: rgba(255, 140, 0, 0.45); } }
+@keyframes rappel-bouton { 0%, 100% { background: var(--fond-a-enregistrer); } 35% { background: rgba(255, 140, 0, 0.45); } }
 @keyframes rappel-point { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 140, 0, 0); } 35% { background: #ff8a00; box-shadow: 0 0 0 4px rgba(255, 140, 0, 0.4); } }
 .bouton-double.a-enregistrer.rappel { animation: rappel-bouton 1.1s ease-in-out; }
 .onglet.rappel.modifie .fermer-onglet::after { animation: rappel-point 1.1s ease-in-out; }
@@ -848,6 +845,11 @@ button { font: inherit; color: inherit; }
 /* Pas la place de garder Exécuter au centre avec les textes : toute la barre passe en icônes seules
    (classe posée par app.js, qui mesure). */
 .barre-outils.icones-seules .bouton-outil > span:last-child { display: none; }
+/* Annuler / Refaire : seulement sur écran tactile (ailleurs, Ctrl/Cmd + Z et Maj + Z). */
+.droite-barre { grid-column: 3; justify-self: end; align-self: stretch; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.groupe-historique { display: none; gap: 2px; }
+@media (pointer: coarse) { .groupe-historique { display: flex; } }
+.groupe-historique .bouton-outil { padding: 0 8px; }
 .barre-outils.icones-seules .bouton-outil { padding: 0 8px; }
 .barre-outils.icones-seules #btn-executer > span:not([data-icone]),
 .barre-outils.icones-seules #btn-arreter > span:not([data-icone]) { display: none; }
@@ -1145,6 +1147,23 @@ kbd {
 .dialogue h2 { margin: 0 0 16px; font-size: 17px; font-weight: 700; }
 .dialogue p { margin: 0 0 6px; line-height: 1.5; color: var(--texte-doux); }
 .dialogue.question { width: min(420px, calc(100vw - 40px)); }
+/* À propos (clic sur le numéro de version, en bas à droite) */
+.dialogue.a-propos { width: min(360px, calc(100vw - 40px)); text-align: center; }
+/* « Squamata » avec le serpent du logo pour S : hauteur d'une majuscule, posé sur la ligne. */
+.a-propos .nom-logo {
+  display: flex; justify-content: center; align-items: baseline; gap: 1px;
+  margin: 6px 0 18px; font-size: 30px; font-weight: 700; letter-spacing: -0.01em;
+}
+.a-propos .nom-logo svg { height: 0.72em; width: auto; aspect-ratio: 15.7 / 19.8; flex: none; margin-right: 0.02em; transform: translateY(0.015em); fill: currentColor; }
+.a-propos dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 14px; margin: 0; text-align: left; }
+.a-propos dt { color: var(--texte-doux); }
+.a-propos dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.a-propos .ecart { margin-top: 8px; }  /* Python, un peu à part des versions de Squamata */
+.a-propos .nouvelle { color: var(--attention); }
+.a-propos .a-jour { color: var(--succes); font-weight: 500; }
+.a-propos .discret { color: var(--texte-discret); font-weight: 400; }
+.a-propos label { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; font-size: 12.5px; color: var(--texte-doux); }
+.a-propos .pied-dialogue { justify-content: center; }
 .dialogue.question h2 { margin-bottom: 8px; }
 .pied-dialogue { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
 

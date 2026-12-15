@@ -10,6 +10,7 @@ Les attributs qui commencent par « _ » ne sont pas visibles depuis le JavaScri
 """
 
 import builtins
+import datetime
 import json
 import keyword
 import os
@@ -19,12 +20,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import webbrowser
 import time
 
 import webview
 
 from squamata import (NOM, VERSION, associations, barre_titre_mac, barre_titre_windows, clic_droit,
-                      fichiers, parametres)
+                      fichiers, instance_unique, mises_a_jour, parametres)
 from squamata.executeur import Executeur
 
 DOSSIER_UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
@@ -433,6 +435,26 @@ class Api:
     # ------------------------------------------------------------------
     # Réglages et fermeture
     # ------------------------------------------------------------------
+    def mise_a_jour(self):
+        """Dernière version publiée (vérifiée au plus une fois par jour) et si elle est plus récente."""
+        r = self._reglages
+        if r["verifier_mises_a_jour"]:
+            aujourd_hui = datetime.date.today().isoformat()
+            if r["date_verification"] != aujourd_hui:
+                derniere = mises_a_jour.lire_derniere_version()
+                if derniere:
+                    self.changer_reglages({"date_verification": aujourd_hui, "derniere_version": derniere})
+        derniere = self._reglages["derniere_version"] if self._reglages["verifier_mises_a_jour"] else ""
+        return {
+            "actuelle": VERSION,
+            "derniere": derniere or None,
+            "plusRecente": mises_a_jour.plus_recente(derniere, VERSION),
+            "verifier": self._reglages["verifier_mises_a_jour"],
+        }
+
+    def ouvrir_page_telechargement(self):
+        webbrowser.open(mises_a_jour.PAGE_TELECHARGEMENT)
+
     def changer_reglages(self, nouveaux):
         for cle, valeur in (nouveaux or {}).items():
             if cle in parametres.DEFAUTS:
@@ -539,6 +561,22 @@ def _options_navigateur():
     }
 
 
+def _au_premier_plan(fenetre):
+    """Ramène la fenêtre devant les autres (fichier envoyé par un autre lancement)."""
+    try:
+        fenetre.restore()  # si elle était réduite dans la barre des tâches
+    except Exception:
+        pass
+    if sys.platform == "win32":
+        try:
+            from System import Action
+
+            formulaire = fenetre.native
+            formulaire.Invoke(Action(formulaire.Activate))
+        except Exception:
+            pass
+
+
 def lancer(fichier=None):
     api = Api(fichier)
     api._preparer_modules()
@@ -575,6 +613,14 @@ def lancer(fichier=None):
         fenetre.dom.document.events.drop += DOMEventHandler(api._fichiers_deposes, prevent_default=True)
 
     fenetre.events.loaded += ecouter_les_depots
+    arreter_ecoute = lambda: None
+    if sys.platform != "darwin":  # macOS : voir _ouvrir_les_documents_mac
+        def fichiers_recus(chemins):
+            if chemins:
+                api._ouvrir_depuis_le_systeme(chemins)
+            _au_premier_plan(fenetre)
+
+        arreter_ecoute = instance_unique.ecouter(fichiers_recus)
     clic_droit.activer(fenetre)
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
     webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, **_options_navigateur())
@@ -582,6 +628,7 @@ def lancer(fichier=None):
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans
     # cette sortie immédiate, Python les attendrait indéfiniment et l'application resterait
     # bloquée. Les réglages et fichiers sont déjà écrits à ce stade.
+    arreter_ecoute()
     api._executeur.fermer()
     if api._dossier_temporaire:
         shutil.rmtree(api._dossier_temporaire, ignore_errors=True)
