@@ -14,11 +14,15 @@ from squamata import fichiers
 
 TAILLE_MIN = 8
 TAILLE_MAX = 40
+LARGEUR_FICHIERS_MIN = 110
+LARGEUR_FICHIERS_MAX = 400
 
 DEFAUTS = {
     "taille_police": 14,
     "position_console": "bas",  # "bas" ou "droite"
     "proportion_console": 0.35,  # part de la fenêtre occupée par la console
+    "disposition_fichiers": "onglets",  # "onglets" (en haut de l'éditeur) ou "colonne" (à gauche)
+    "largeur_fichiers": 170,  # largeur de la colonne des fichiers, en pixels
     "theme": "auto",  # "auto" (comme le système), "clair", "sombre", "fantaisie" ou "squamata"
     "dernier_dossier": "",
 }
@@ -59,6 +63,9 @@ def charger():
     if reglages["theme"] not in ("auto", "clair", "sombre", "fantaisie", "squamata"):
         reglages["theme"] = DEFAUTS["theme"]
     reglages["proportion_console"] = max(0.15, min(0.85, reglages["proportion_console"]))
+    if reglages["disposition_fichiers"] not in ("onglets", "colonne"):
+        reglages["disposition_fichiers"] = DEFAUTS["disposition_fichiers"]
+    reglages["largeur_fichiers"] = max(LARGEUR_FICHIERS_MIN, min(LARGEUR_FICHIERS_MAX, reglages["largeur_fichiers"]))
     return reglages
 
 

@@ -15,7 +15,8 @@
 (function () {
   const INFOS_URL = "infos-python.json";
   const DOSSIER_ELEVE = "/home/pyodide/eleve/";
-  const DEFAUTS = { taille_police: 14, position_console: "bas", proportion_console: 0.35, theme: "auto" };
+  const DEFAUTS = { taille_police: 14, position_console: "bas", proportion_console: 0.35, theme: "auto",
+                    disposition_fichiers: "onglets", largeur_fichiers: 170 };
   const CLE_REGLAGES = "squamata.reglages";
   const CLE_BROUILLON = "squamata.brouillon";
   const DELAI_ARRET_FORCE = 1500; // ms avant de couper le worker si Python ne s'arrête pas
@@ -209,6 +210,8 @@
       if (!["bas", "droite"].includes(r.position_console)) r.position_console = DEFAUTS.position_console;
       if (!["auto", "clair", "sombre", "fantaisie", "squamata"].includes(r.theme)) r.theme = DEFAUTS.theme;
       r.proportion_console = Math.max(0.15, Math.min(0.85, +r.proportion_console || 0.35));
+      if (!["onglets", "colonne"].includes(r.disposition_fichiers)) r.disposition_fichiers = DEFAUTS.disposition_fichiers;
+      r.largeur_fichiers = Math.max(110, Math.min(400, Math.round(+r.largeur_fichiers || 170)));
       return r;
     } catch (e) {
       return Object.assign({}, DEFAUTS);

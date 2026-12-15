@@ -46,6 +46,8 @@ const ICONES = {
   moins: '<path d="M5 12h14"/>',
   "console-bas": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>',
   "console-droite": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+  "fichiers-colonne": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  "fichiers-onglets": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>',
   "plein-ecran": '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   auto: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   clair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
@@ -518,6 +520,7 @@ async function fermerOnglet(o = actif) {
 function majOnglets() {
   const barre = $("#onglets");
   barre.textContent = "";
+  $(".nom-fichier-editeur").textContent = actif ? actif.nom : "";
   for (const o of onglets) {
     const el = document.createElement("div");
     el.className = "onglet" + (o === actif ? " actif" : "") + (estModifie(o) ? " modifie" : "")
@@ -528,6 +531,14 @@ function majOnglets() {
     const nom = document.createElement("span");
     nom.className = "nom-onglet";
     nom.textContent = o.nom;
+    // Colonne : deux fichiers du même nom se distinguent par leur dossier, en gris.
+    const dossier = colonneFichiers() && onglets.some((x) => x !== o && x.nom === o.nom) ? dossierParent(o.ref) : "";
+    if (dossier) {
+      const d = document.createElement("span");
+      d.className = "dossier-onglet";
+      d.textContent = dossier;
+      nom.appendChild(d);
+    }
     const fermer = document.createElement("button");
     fermer.className = "fermer-onglet";
     fermer.tabIndex = -1;
@@ -1141,6 +1152,7 @@ function appliquerReglages() {
   $("#zone-console").style.setProperty("--part-console", (r.proportion_console * 100).toFixed(1) + "%");
   majZoom();
   majBoutonConsole();
+  majDispositionFichiers();
   document.querySelectorAll("#choix-theme button").forEach((b) => {
     b.classList.toggle("actif", b.dataset.valeur === r.theme);
     b.setAttribute("aria-checked", b.dataset.valeur === r.theme);
@@ -1164,6 +1176,54 @@ function majBoutonConsole() {
 }
 document.querySelectorAll("#choix-theme button").forEach((b) =>
   (b.onclick = () => changerReglages({ theme: b.dataset.valeur })));
+
+/* Fichiers ouverts en onglets (en haut de l'éditeur) ou en colonne (à gauche). Les mêmes
+   éléments servent aux deux : #onglets est simplement déplacé dans la colonne. Écran très
+   étroit (téléphone) : toujours en onglets. Plein écran de l'éditeur : colonne masquée. */
+const ecranEtroit = window.matchMedia("(max-width: 500px)");
+function colonneFichiers() { return document.body.classList.contains("fichiers-colonne"); }
+function majDispositionFichiers() {
+  const windowsOnglets = document.body.classList.contains("windows-onglets"); // onglets dans la barre de titre
+  const colonne = reglages.disposition_fichiers === "colonne" && !ecranEtroit.matches && !windowsOnglets;
+  const col = $("#colonne-fichiers");
+  col.style.width = reglages.largeur_fichiers + "px";
+  const bouton = $("#btn-disposition-fichiers");
+  bouton.hidden = ecranEtroit.matches || windowsOnglets;
+  const cible = colonne ? "onglets" : "colonne";
+  if (bouton.dataset.cible !== cible) {
+    bouton.dataset.cible = cible;
+    bouton.dataset.aide = colonne ? "Afficher les fichiers en onglets" : "Afficher les fichiers en colonne";
+    bouton.setAttribute("aria-label", bouton.dataset.aide);
+    bouton.dataset.icone = "fichiers-" + cible;
+    bouton.innerHTML = icone(bouton.dataset.icone);
+  }
+  if (colonne === colonneFichiers()) return;
+  document.body.classList.toggle("fichiers-colonne", colonne);
+  col.hidden = !colonne;
+  $("#separateur-fichiers").hidden = !colonne;
+  if (!windowsOnglets) {
+    if (colonne) {
+      col.appendChild($("#onglets"));
+      $(".entete-fichiers").appendChild(bouton);
+    } else {
+      $(".barre-onglets").prepend($("#onglets"));
+      $("#btn-plein-ecran-editeur").before(bouton);
+    }
+    $(".nom-fichier-editeur").hidden = !colonne;
+  }
+  $("#onglets").setAttribute("aria-orientation", colonne ? "vertical" : "horizontal");
+  if (actif) majOnglets();
+  if (vue) vue.requestMeasure();
+}
+ecranEtroit.addEventListener("change", () => { if (reglages.disposition_fichiers) majDispositionFichiers(); });
+$("#btn-disposition-fichiers").onclick = () =>
+  changerReglages({ disposition_fichiers: colonneFichiers() ? "onglets" : "colonne" });
+/** Nom du dossier qui contient le fichier (chemin de la version de bureau), ou "". */
+function dossierParent(ref) {
+  if (typeof ref !== "string") return "";
+  const morceaux = ref.split(/[\\/]/);
+  return morceaux.length > 1 ? morceaux[morceaux.length - 2] : "";
+}
 $("#btn-position-console").onclick = () =>
   changerReglages({ position_console: reglages.position_console === "droite" ? "bas" : "droite" });
 
@@ -1273,6 +1333,64 @@ function changerTaille(delta) {
     sep.addEventListener("pointermove", bouger);
     sep.addEventListener("pointerup", finir, { once: true });
   });
+})();
+
+/* Largeur de la colonne des fichiers, avec son séparateur. */
+(function () {
+  const sep = $("#separateur-fichiers");
+  sep.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sep.setPointerCapture(e.pointerId);
+    sep.classList.add("glisse");
+    document.body.classList.add("redimensionne", "horizontal");
+    const zone = $("#zone-editeur").getBoundingClientRect();
+    const bouger = (ev) => {
+      const max = Math.min(400, zone.width * 0.6);
+      reglages.largeur_fichiers = Math.round(Math.max(110, Math.min(max, ev.clientX - zone.left)));
+      $("#colonne-fichiers").style.width = reglages.largeur_fichiers + "px";
+    };
+    const finir = () => {
+      sep.classList.remove("glisse");
+      document.body.classList.remove("redimensionne", "horizontal");
+      sep.removeEventListener("pointermove", bouger);
+      api.changer_reglages({ largeur_fichiers: reglages.largeur_fichiers });
+      if (vue) vue.requestMeasure();
+    };
+    sep.addEventListener("pointermove", bouger);
+    sep.addEventListener("pointerup", finir, { once: true });
+  });
+})();
+
+/* Zoom à la molette et au trackpad : Ctrl + molette (Cmd + molette sur Mac) et pincement,
+   comme Ctrl/Cmd + et −. Le navigateur (et WebView2) ne zoome alors pas toute la page.
+   - Molette d'une souris : un cran = un pas (grands écarts, plusieurs crans = plusieurs pas).
+   - Pincement dans Chrome, Edge, WebView2 et Firefox : arrive comme une molette avec Ctrl, en
+     petits écarts, qu'on additionne.
+   - Pincement dans Safari et l'app Mac (WebKit) : événements « gesture », avec un facteur d'échelle. */
+(function () {
+  let cumul = 0, minuteur = null, geste = null;
+  window.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    if (geste) return; // pincement WebKit déjà traité par les événements « gesture »
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    if (Math.abs(d) >= 50) { changerTaille(d > 0 ? -1 : +1); cumul = 0; return; }
+    cumul += d;
+    clearTimeout(minuteur);
+    minuteur = setTimeout(() => (cumul = 0), 300);
+    while (Math.abs(cumul) >= 8) { // environ 9 pas quand on double l'écart des doigts
+      changerTaille(cumul > 0 ? -1 : +1);
+      cumul -= Math.sign(cumul) * 8;
+    }
+  }, { passive: false });
+  document.addEventListener("gesturestart", (e) => { e.preventDefault(); geste = reglages.taille_police; });
+  document.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    if (geste === null) return;
+    const taille = Math.max(8, Math.min(40, Math.round(geste * e.scale)));
+    if (taille !== reglages.taille_police) changerReglages({ taille_police: taille });
+  });
+  document.addEventListener("gestureend", (e) => { e.preventDefault(); geste = null; });
 })();
 
 /* ------------------------------------------------------------------ *
@@ -1480,6 +1598,7 @@ function activerBarreTitreWindows(disposition = DISPOSITION_WINDOWS) {
     $(".emplacement-onglets").appendChild($("#onglets"));
     $(".titre-editeur").hidden = false;
   }
+  if (reglages.disposition_fichiers) majDispositionFichiers();
   for (const b of document.querySelectorAll(".bouton-fenetre")) {
     b.onclick = () => api && api.commande_fenetre && api.commande_fenetre(b.dataset.commande);
   }

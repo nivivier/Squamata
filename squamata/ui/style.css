@@ -166,6 +166,7 @@
 /* « fixed » : le dégradé suit la fenêtre, la barre d'outils et celle des onglets se raccordent. */
 :root[data-theme="fantaisie"] .barre-outils,
 :root[data-theme="fantaisie"] .barre-onglets,
+:root[data-theme="fantaisie"] #colonne-fichiers,
 :root[data-theme="fantaisie"] .barre-titre,
 :root[data-theme="fantaisie"] .entete-console {
   background: linear-gradient(90deg, #d8f4ec, #e2f0ff 50%, #fff3d4) fixed;
@@ -234,6 +235,7 @@
 }
 :root[data-theme="squamata"] .barre-outils,
 :root[data-theme="squamata"] .barre-onglets,
+:root[data-theme="squamata"] #colonne-fichiers,
 :root[data-theme="squamata"] .barre-titre,
 :root[data-theme="squamata"] .entete-console {
   background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
@@ -467,8 +469,9 @@ body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; h
 #espace-travail { flex: 1; display: flex; min-height: 0; }
 #espace-travail.console-bas { flex-direction: column; }
 #espace-travail.console-droite { flex-direction: row; }
-#zone-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--code-fond); }
-#editeur { flex: 1 1 0; min-height: 0; display: flex; }
+#zone-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; background: var(--code-fond); }
+.colonne-editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#editeur { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
 
 /* Onglets des fichiers ouverts, et à droite le bouton de plein écran de l'éditeur */
 .barre-onglets {
@@ -582,7 +585,8 @@ body.console-plein-ecran .entete-console { display: none; }
 body.console-plein-ecran #zone-console { flex: 1 1 auto; }
 body.editeur-plein-ecran .barre-outils, body.editeur-plein-ecran .barre-etat,
 body.editeur-plein-ecran #separateur, body.editeur-plein-ecran #zone-console,
-body.editeur-plein-ecran .barre-onglets { display: none; }
+body.editeur-plein-ecran .barre-onglets, body.editeur-plein-ecran #colonne-fichiers,
+body.editeur-plein-ecran #separateur-fichiers { display: none; }
 /* Le trait des lignes « Exécution de … » s'arrête avant le bouton « Échap pour sortir ». */
 body.console-plein-ecran .ligne-info { margin-right: var(--place-sortir, 130px); }
 .sortir-plein-ecran {
@@ -616,6 +620,83 @@ body.redimensionne { cursor: row-resize; }
 body.redimensionne.horizontal { cursor: col-resize; }
 body.redimensionne #espace-travail { pointer-events: none; }
 
+/* Fichiers en colonne, à gauche de l'éditeur (voir majDispositionFichiers dans app.js).
+   Mêmes éléments que les onglets : seule leur mise en page change. */
+#colonne-fichiers {
+  flex: none;
+  min-width: 110px;
+  max-width: 40%; /* fenêtre étroite : la colonne laisse la place au code */
+  display: flex;
+  flex-direction: column;
+  background: var(--fond-barre);
+}
+#colonne-fichiers[hidden], #separateur-fichiers[hidden] { display: none; }
+#separateur-fichiers { flex: none; width: 1px; background: var(--bordure); position: relative; z-index: 2; cursor: col-resize; }
+#separateur-fichiers::after { content: ""; position: absolute; inset: 0 -4px; }
+#separateur-fichiers:hover, #separateur-fichiers.glisse { background: var(--accent); }
+body.fichiers-colonne .barre-onglets { padding-left: 18px; } /* « ÉDITEUR », aligné comme « CONSOLE » */
+.entete-fichiers {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 18px; /* comme l'en-tête de l'éditeur */
+  box-shadow: inset 0 -1px 0 var(--bordure);
+}
+.nom-fichier-editeur {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+#colonne-fichiers #onglets {
+  /* La liste, plus claire que l'en-tête : à mi-chemin entre la barre et le fond du code
+     (un voile, pour garder les dégradés des thèmes fantaisie et Squamata). */
+  background: color-mix(in srgb, var(--code-fond) 55%, transparent);
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 6px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#colonne-fichiers .onglet {
+  flex: none;
+  min-width: 0;
+  max-width: none;
+  height: 30px;
+  padding: 0 6px 0 16px;
+  border: none;
+  border-radius: 0;
+}
+#colonne-fichiers .onglet.actif { background: var(--fond-survol); }
+#colonne-fichiers .onglet.actif::before { /* le trait vert, sur le bord gauche */
+  right: auto; bottom: 0; width: 3px; height: auto;
+  background: linear-gradient(180deg, #34d399, #0891b2);
+}
+.dossier-onglet { margin-left: 6px; font-weight: 400; color: var(--texte-doux); opacity: 0.8; }
+#colonne-fichiers .nouvel-onglet {
+  align-self: stretch;
+  justify-content: start;
+  grid-auto-flow: column;
+  gap: 7px;
+  width: auto;
+  height: 30px;
+  margin: 4px 0 0;
+  padding: 0 0 0 15px;
+  border-radius: 0;
+  font-size: 12.5px;
+}
+#colonne-fichiers .nouvel-onglet .icone { width: 14px; height: 14px; }
+#colonne-fichiers .nouvel-onglet::after { content: "Nouveau"; }
+
 .barre-etat {
   height: 26px;
   flex: none;
@@ -647,7 +728,7 @@ body.redimensionne #espace-travail { pointer-events: none; }
 .badge-version:hover { opacity: 1; }
 .badge-version svg { width: 12px; height: 12px; overflow: visible; }
 .badge-version rect { fill: none; stroke: currentColor; stroke-width: 2.4; }
-.badge-version path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.badge-version path { fill: currentColor; }
 
 /* Curseur de zoom, à droite de la barre d'état (comme dans Word). */
 .zoom { display: flex; align-items: center; gap: 2px; margin-right: -6px; }
@@ -868,7 +949,7 @@ kbd {
 @container (max-width: 300px) { .titre-console { display: none; } }
 @container (max-width: 230px) { .entete-console .etat { display: none; } }
 .titre-console {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
