@@ -24,6 +24,14 @@ let saisie = null;       // champ de saisie pour input()
 let dialogueOuvert = null;
 
 const $ = (sel, racine = document) => racine.querySelector(sel);
+
+/** Nouvel élément HTML. Texte seulement (jamais innerHTML) : il peut contenir un nom de fichier. */
+function creer(balise, classe = "", texte = "") {
+  const el = document.createElement(balise);
+  if (classe) el.className = classe;
+  if (texte) el.textContent = texte;
+  return el;
+}
 const MAC = () => infos && infos.plateforme === "mac";
 
 /* ------------------------------------------------------------------ *
@@ -100,9 +108,7 @@ document.addEventListener("mouseover", (e) => {
     // Texte seulement (jamais innerHTML) : l'aide peut contenir un nom de fichier.
     bulle.textContent = cible.dataset.aide;
     if (r) {
-      const touche = document.createElement("kbd");
-      touche.textContent = texteRaccourci(r);
-      bulle.appendChild(touche);
+      bulle.appendChild(creer("kbd", "", texteRaccourci(r)));
     }
     document.body.appendChild(bulle);
     const b = cible.getBoundingClientRect();
@@ -126,10 +132,9 @@ document.addEventListener("mousedown", (e) => {
  * Notifications                                                       *
  * ------------------------------------------------------------------ */
 function notifier(texte, genre = "info") {
-  const n = document.createElement("div");
-  n.className = "notification " + genre;
-  n.innerHTML = icone(genre === "erreur" ? "alerte" : "ok") + "<span></span>";
-  n.querySelector("span").textContent = texte;
+  const n = creer("div", "notification " + genre);
+  n.innerHTML = icone(genre === "erreur" ? "alerte" : "ok");
+  n.appendChild(creer("span", "", texte));
   $("#notifications").appendChild(n);
   setTimeout(() => {
     n.classList.add("sortie");
@@ -164,8 +169,7 @@ function fermerDialogue() {
 /** Pose une question. boutons : [{cle, texte, style}]. Renvoie la clé choisie (null si annulé). */
 function demander(titre, message, boutons) {
   return new Promise((resoudre) => {
-    const d = document.createElement("div");
-    d.className = "dialogue question";
+    const d = creer("div", "dialogue question");
     d.setAttribute("role", "alertdialog");
     d.innerHTML = `<h2></h2><p></p><div class="pied-dialogue"><span class="espace"></span></div>`;
     $("h2", d).textContent = titre;
@@ -173,9 +177,7 @@ function demander(titre, message, boutons) {
     const pied = $(".pied-dialogue", d);
     let choisi = null;
     for (const b of boutons) {
-      const bouton = document.createElement("button");
-      bouton.className = "bouton " + (b.style || "");
-      bouton.textContent = b.texte;
+      const bouton = creer("button", "bouton " + (b.style || ""), b.texte);
       bouton.onclick = () => { choisi = b.cle; fermerDialogue(); };
       if (b.cle === null) pied.insertBefore(bouton, pied.firstChild);
       else pied.appendChild(bouton);
@@ -303,6 +305,8 @@ function typeNom(nom) {
   return "function";
 }
 
+let fonctionsPython = new Set();  // rempli au démarrage (infos.fonctions)
+
 function sourceCompletion(contexte) {
   const noeud = syntaxTree(contexte.state).resolveInner(contexte.pos, -1);
   if (/String|Comment/.test(noeud.name)) return null;
@@ -349,7 +353,7 @@ function sourceCompletion(contexte) {
     enter(n) {
       if (n.name === "VariableName" && (n.to < mot.from || n.from > mot.to)) {
         const nom = contexte.state.sliceDoc(n.from, n.to);
-        if (!infos.fonctions.includes(nom)) ajouter(0, nom, "variable", "");
+        if (!fonctionsPython.has(nom)) ajouter(0, nom, "variable", "");
       }
     },
   });
@@ -407,45 +411,45 @@ for (const type of ["dragover", "drop"]) {
 
 function creerEditeur() {
   extensionsEditeur = [
-        // L'éditeur collerait sinon le contenu du fichier glissé dans le programme affiché.
-        EditorView.domEventHandlers({ drop: (e) => contientDesFichiers(e) }),
-        lineNumbers(),
-        highlightActiveLineGutter(),
-        highlightSpecialChars({ addSpecialChars: /[  ]/g }),
-        history(),
-        drawSelection(),
-        EditorState.allowMultipleSelections.of(false),
-        indentUnit.of("    "),
-        EditorState.tabSize.of(4),
-        indentOnInput(),
-        bracketMatching(),
-        closeBrackets(),
-        autocompletion({ override: [sourceCompletion], icons: true, maxRenderedOptions: 60 }),
-        highlightActiveLine(),
-        highlightSelectionMatches(),
-        python(),
-        syntaxHighlighting(styleSyntaxe),
-        lintGutter(),
-        champErreur,
-        phrases,
-        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap,
-                   ...completionKeymap, indentWithTab,
-                   // Commenter : Ctrl/Cmd + / est déjà dans defaultKeymap, mais sur un clavier
-                   // suisse, « / » se tape Maj + 7, et CodeMirror le lit comme Maj + 7 (Chrome,
-                   // Edge) ou comme Maj + / (Safari et l'app Mac : code de touche de « / »).
-                   { key: "Mod-Shift-7", run: toggleComment },
-                   { key: "Mod-Shift-/", run: toggleComment }]),
-        EditorView.updateListener.of((maj) => {
-          if (maj.docChanged) {
-            actif.modifieDepuisRappel = true;
-            if (!actif.dernierRappel) actif.dernierRappel = Date.now();
-            majModification();
-            if (actif.erreur) effacerErreurEditeur();
-          }
-        }),
-        themeEditeur,
-        compartimentTaille.of([]),
-        guidesIndentation,
+    // L'éditeur collerait sinon le contenu du fichier glissé dans le programme affiché.
+    EditorView.domEventHandlers({ drop: (e) => contientDesFichiers(e) }),
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    highlightSpecialChars({ addSpecialChars: /[  ]/g }),
+    history(),
+    drawSelection(),
+    EditorState.allowMultipleSelections.of(false),
+    indentUnit.of("    "),
+    EditorState.tabSize.of(4),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    autocompletion({ override: [sourceCompletion], icons: true, maxRenderedOptions: 60 }),
+    highlightActiveLine(),
+    highlightSelectionMatches(),
+    python(),
+    syntaxHighlighting(styleSyntaxe),
+    lintGutter(),
+    champErreur,
+    phrases,
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap,
+               ...completionKeymap, indentWithTab,
+               // Commenter : Ctrl/Cmd + / est déjà dans defaultKeymap, mais sur un clavier
+               // suisse, « / » se tape Maj + 7, et CodeMirror le lit comme Maj + 7 (Chrome,
+               // Edge) ou comme Maj + / (Safari et l'app Mac : code de touche de « / »).
+               { key: "Mod-Shift-7", run: toggleComment },
+               { key: "Mod-Shift-/", run: toggleComment }]),
+    EditorView.updateListener.of((maj) => {
+      if (maj.docChanged) {
+        actif.modifieDepuisRappel = true;
+        if (!actif.dernierRappel) actif.dernierRappel = Date.now();
+        majModification();
+        if (actif.erreur) effacerErreurEditeur();
+      }
+    }),
+    themeEditeur,
+    compartimentTaille.of([]),
+    guidesIndentation,
   ];
   vue = new EditorView({ parent: $("#editeur"), state: EditorState.create({ doc: "", extensions: extensionsEditeur }) });
 }
@@ -470,6 +474,21 @@ function creerOnglet({ nom = "sans titre", contenu = "", ref = null, aUnFichier 
 
 /** L'état d'éditeur à jour d'un onglet (celui de la zone d'édition pour l'onglet affiché). */
 function etatDe(o) { return o === actif ? vue.state : o.etat; }
+
+/** Applique des transactions CodeMirror à un onglet, qu'il soit affiché ou non. */
+function modifierOnglet(o, ...specs) {
+  if (o === actif) for (const s of specs) vue.dispatch(s);
+  else for (const s of specs) o.etat = o.etat.update(s).state;
+}
+
+/** Onglet d'un fichier : par sa référence, ou à défaut par son nom s'il est le seul sans
+    référence à le porter (version web après un rechargement : onglets sans référence). */
+function trouverOnglet(ref, nom) {
+  const parRef = ref != null && onglets.find((o) => o.ref === ref);
+  if (parRef) return parRef;
+  const parNom = onglets.filter((o) => o.ref == null && o.nom === nom);
+  return parNom.length === 1 ? parNom[0] : null;
+}
 
 function contenu(o = actif) { return etatDe(o).doc.toString(); }
 
@@ -523,37 +542,23 @@ function majOnglets() {
   barre.textContent = "";
   $(".nom-fichier-editeur").textContent = actif ? actif.nom : "";
   for (const o of onglets) {
-    const el = document.createElement("div");
-    el.className = "onglet" + (o === actif ? " actif" : "") + (estModifie(o) ? " modifie" : "")
-      + (o.confirme && !estModifie(o) ? " enregistre" : "") + (o.erreur ? " avec-erreur" : "");
+    const modifie = estModifie(o);
+    const el = creer("div", "onglet" + (o === actif ? " actif" : "") + (modifie ? " modifie" : "")
+      + (o.confirme && !modifie ? " enregistre" : "") + (o.erreur ? " avec-erreur" : ""));
     el.setAttribute("role", "tab");
     el.setAttribute("aria-selected", o === actif);
     el.dataset.aide = o.erreur ? o.nom + " : contient une erreur" : o.nom;
-    const nom = document.createElement("span");
-    nom.className = "nom-onglet";
-    nom.textContent = o.nom;
+    const nom = creer("span", "nom-onglet", o.nom);
     // Colonne : deux fichiers du même nom se distinguent par leur dossier, en gris.
     const dossier = colonneFichiers() && onglets.some((x) => x !== o && x.nom === o.nom) ? dossierParent(o.ref) : "";
-    if (dossier) {
-      const d = document.createElement("span");
-      d.className = "dossier-onglet";
-      d.textContent = dossier;
-      nom.appendChild(d);
-    }
-    const fermer = document.createElement("button");
-    fermer.className = "fermer-onglet";
+    if (dossier) nom.appendChild(creer("span", "dossier-onglet", dossier));
+    const fermer = creer("button", "fermer-onglet");
     fermer.tabIndex = -1;
     fermer.setAttribute("aria-label", `Fermer « ${o.nom} »`);
     fermer.dataset.aide = "Fermer l'onglet";
     fermer.dataset.raccourci = "W";
     fermer.innerHTML = icone("fermer");
     el.append(nom, fermer);
-    // Windows : arrondis évasés au pied de l'onglet actif (voir style.css), cachés ailleurs.
-    for (const cote of ["gauche", "droite"]) {
-      const pied = document.createElement("span");
-      pied.className = "pied-onglet " + cote;
-      el.appendChild(pied);
-    }
     el.addEventListener("mousedown", (e) => {
       if (e.button === 0 && !e.target.closest(".fermer-onglet")) { e.preventDefault(); activerOnglet(o); }
     });
@@ -561,8 +566,7 @@ function majOnglets() {
     fermer.onclick = () => fermerOnglet(o);
     barre.appendChild(el);
   }
-  const plus = document.createElement("button");
-  plus.className = "nouvel-onglet";
+  const plus = creer("button", "nouvel-onglet");
   plus.tabIndex = -1;
   plus.setAttribute("aria-label", "Nouveau fichier");
   plus.dataset.aide = "Nouveau fichier";
@@ -625,13 +629,10 @@ function afficherErreurEditeur(info, o = actif) {
   const ligne = etat.doc.line(n);
   const debut = ligne.from + (ligne.text.length - ligne.text.trimStart().length);
   const message = info.explication + (info.conseil ? "\n\n" + info.conseil : "");
-  const diagnostics = setDiagnostics(etat, [{ from: debut, to: Math.max(debut, ligne.to), severity: "error", message }]);
-  if (o === actif) {
-    vue.dispatch(diagnostics);
-    vue.dispatch({ effects: [marquerErreur.of(n), EditorView.scrollIntoView(ligne.from, { y: "center" })] });
-  } else {
-    o.etat = etat.update(diagnostics).state.update({ effects: marquerErreur.of(n) }).state;
-  }
+  const effets = [marquerErreur.of(n)];
+  if (o === actif) effets.push(EditorView.scrollIntoView(ligne.from, { y: "center" }));
+  modifierOnglet(o, setDiagnostics(etat, [{ from: debut, to: Math.max(debut, ligne.to), severity: "error", message }]),
+                 { effects: effets });
   o.erreur = true;
   majOnglets();
 }
@@ -639,12 +640,7 @@ function afficherErreurEditeur(info, o = actif) {
 function effacerErreurEditeur(o = actif) {
   if (!o.erreur) return;
   o.erreur = false;
-  if (o === actif) {
-    vue.dispatch(setDiagnostics(vue.state, []));
-    vue.dispatch({ effects: marquerErreur.of(null) });
-  } else {
-    o.etat = o.etat.update(setDiagnostics(o.etat, [])).state.update({ effects: marquerErreur.of(null) }).state;
-  }
+  modifierOnglet(o, setDiagnostics(etatDe(o), []), { effects: marquerErreur.of(null) });
   majOnglets();
 }
 
@@ -704,9 +700,7 @@ function ecrireTexte(texte, classe) {
 }
 
 function ligneInfo(texte, classe = "") {
-  const d = document.createElement("div");
-  d.className = "ligne-info " + classe;
-  d.textContent = texte;
+  const d = creer("div", "ligne-info " + classe, texte);
   blocTexte = null;
   insererDansConsole(d);
   defilerEnBas();
@@ -725,30 +719,22 @@ function avecCode(element, texte) {
 }
 
 function carteErreur(info) {
-  const carte = document.createElement("div");
-  carte.className = "carte-erreur";
-  const entete = document.createElement("div");
-  entete.className = "entete";
+  const carte = creer("div", "carte-erreur");
+  const entete = creer("div", "entete");
   entete.innerHTML = icone("alerte");
   // Nom Python de l'erreur (ex. SyntaxError), puis sa traduction.
   const nomType = info.type || (info.original || "").split(":")[0].trim();
   if (/^[A-Za-z_][\w.]*$/.test(nomType)) {
-    const groupe = document.createElement("span");
-    const type = document.createElement("code");
-    type.className = "type-erreur";
-    type.textContent = nomType;
-    groupe.append(type, "\u00a0:");
+    const groupe = creer("span");
+    groupe.append(creer("code", "type-erreur", nomType), "\u00a0:");
     entete.appendChild(groupe);
   }
-  const titre = document.createElement("strong");
-  titre.textContent = info.categorie || "Erreur";
-  entete.appendChild(titre);
+  entete.appendChild(creer("strong", "", info.categorie || "Erreur"));
   if (info.ligne) {
     const cible = info.onglet;
     if (cible) {
-      const lien = document.createElement("button");
-      lien.className = "lien-ligne";
-      lien.textContent = "ligne " + info.ligne + (info.fichierCourant ? "" : ` du fichier « ${cible.nom} »`);
+      const lien = creer("button", "lien-ligne",
+                         "ligne " + info.ligne + (info.fichierCourant ? "" : ` du fichier « ${cible.nom} »`));
       lien.title = "Aller à cette ligne";
       lien.onclick = () => {
         if (!onglets.includes(cible)) return notifier("Ce fichier n'est plus ouvert.", "erreur");
@@ -757,34 +743,25 @@ function carteErreur(info) {
       };
       entete.appendChild(lien);
     } else {
-      const s = document.createElement("span");
-      s.textContent = `ligne ${info.ligne}` + (info.nomFichier ? ` du fichier « ${info.nomFichier} »` : "");
-      entete.appendChild(s);
+      entete.appendChild(creer("span", "",
+        `ligne ${info.ligne}` + (info.nomFichier ? ` du fichier « ${info.nomFichier} »` : "")));
     }
   }
   if (info.fonction) {
-    const f = document.createElement("span");
-    f.className = "contexte";
-    f.textContent = `dans la fonction ${info.fonction}()`;
-    entete.appendChild(f);
+    entete.appendChild(creer("span", "contexte", `dans la fonction ${info.fonction}()`));
   }
   carte.appendChild(entete);
 
   if (info.code && info.code.trim()) {
-    const code = document.createElement("div");
-    code.className = "code";
-    code.textContent = info.code.trim();
-    carte.appendChild(code);
+    carte.appendChild(creer("div", "code", info.code.trim()));
   }
-  const expl = document.createElement("p");
-  expl.className = "explication";
+  const expl = creer("p", "explication");
   avecCode(expl, info.explication || "");
   carte.appendChild(expl);
   if (info.conseil) {
-    const conseil = document.createElement("div");
-    conseil.className = "conseil";
+    const conseil = creer("div", "conseil");
     conseil.innerHTML = icone("conseil");
-    const texte = document.createElement("span");
+    const texte = creer("span");
     avecCode(texte, info.conseil);
     conseil.appendChild(texte);
     carte.appendChild(conseil);
@@ -801,8 +778,7 @@ function carteErreur(info) {
 }
 
 function afficherSaisie() {
-  const ligne = document.createElement("span");
-  ligne.className = "ligne-saisie";
+  const ligne = creer("span", "ligne-saisie");
   saisie = document.createElement("input");
   saisie.type = "text";
   saisie.spellcheck = false;
@@ -819,10 +795,8 @@ function afficherSaisie() {
     api.envoyer(valeur);
   });
   // Curseur épais et bleu : l'élève voit tout de suite qu'il doit taper sa réponse.
-  const champ = document.createElement("span");
-  champ.className = "champ-saisie";
-  const curseur = document.createElement("span");
-  curseur.className = "curseur-saisie";
+  const champ = creer("span", "champ-saisie");
+  const curseur = creer("span", "curseur-saisie");
   curseur.setAttribute("aria-hidden", "true");
   champ.append(saisie, curseur);
   const champTexte = saisie;  // « saisie » repasse à null quand la ligne est retirée
@@ -943,21 +917,18 @@ function ouvrirMenu(ancre, elements) {
   menu.ancre = ancre;
   for (const e of elements) {
     if (e === "-") {
-      menu.appendChild(Object.assign(document.createElement("div"), { className: "menu-separateur" }));
+      menu.appendChild(creer("div", "menu-separateur"));
       continue;
     }
-    const b = document.createElement("button");
-    b.className = "menu-element" + (e.discret ? " discret" : "");
+    const b = creer("button", "menu-element" + (e.discret ? " discret" : ""));
     b.setAttribute("role", "menuitem");
     b.disabled = !!e.inactif;
     if (e.icone) b.insertAdjacentHTML("beforeend", icone(e.icone));
     // Texte seulement (jamais innerHTML) : les noms de fichiers viennent du disque.
-    const texte = document.createElement("span");
-    texte.className = "menu-texte";
-    texte.textContent = e.texte;
-    if (e.detail) texte.appendChild(Object.assign(document.createElement("small"), { textContent: e.detail }));
+    const texte = creer("span", "menu-texte", e.texte);
+    if (e.detail) texte.appendChild(creer("small", "", e.detail));
     b.appendChild(texte);
-    if (e.raccourci) b.appendChild(Object.assign(document.createElement("kbd"), { textContent: texteRaccourci(e.raccourci) }));
+    if (e.raccourci) b.appendChild(creer("kbd", "", texteRaccourci(e.raccourci)));
     if (e.action) b.onclick = () => { fermerMenu(); e.action(); };
     menu.appendChild(b);
   }
@@ -1002,7 +973,7 @@ function afficherFichierOuvert(r) {
   if (!r) return;
   if (r.erreur) return notifier(r.erreur, "erreur");
   // Déjà ouvert : on y va simplement.
-  const deja = onglets.find((o) => o.ref != null && o.ref === r.ref);
+  const deja = r.ref != null && onglets.find((o) => o.ref === r.ref);
   if (deja) return activerOnglet(deja);
   const remplace = estVierge(actif) ? actif : null;
   const o = creerOnglet({ nom: r.nom, contenu: r.contenu, ref: r.ref });
@@ -1021,7 +992,7 @@ async function enregistrer(sous = false, o = actif) {
   if (r.erreur) { notifier(r.erreur, "erreur"); return false; }
   // « Enregistrer sous » par-dessus un fichier ouvert dans un autre onglet :
   // cet autre onglet n'est plus à jour.
-  const autre = onglets.find((x) => x !== o && x.ref != null && x.ref === r.ref);
+  const autre = r.ref != null && onglets.find((x) => x !== o && x.ref === r.ref);
   if (autre) {
     if (!estModifie(autre)) { onglets.splice(onglets.indexOf(autre), 1); if (ongletExecute === autre) ongletExecute = null; }
     else { autre.ref = null; autre.aUnFichier = false; }
@@ -1104,11 +1075,7 @@ function recevoir(evenements) {
     if (genre === "texte") ecrireTexte(valeur);
     else if (genre === "erreur") {
       // L'onglet où se trouve l'erreur : le programme exécuté, ou un autre fichier ouvert (module importé).
-      // (version web après un rechargement : onglets sans référence, reconnus par leur nom)
-      const sansRef = onglets.filter((o) => o.ref == null && o.nom === valeur.nomFichier);
-      const cible = valeur.fichierCourant ? ongletExecute
-        : onglets.find((o) => o.ref != null && o.ref === valeur.refFichier)
-          || (sansRef.length === 1 ? sansRef[0] : null);
+      const cible = valeur.fichierCourant ? ongletExecute : trouverOnglet(valeur.refFichier, valeur.nomFichier);
       valeur.onglet = cible && onglets.includes(cible) && valeur.ligne ? cible : null;
       carteErreur(valeur);
       if (valeur.onglet) afficherErreurEditeur(valeur, valeur.onglet);
@@ -1125,17 +1092,13 @@ function recevoir(evenements) {
      sans quitter le programme affiché. */
 function remplacerContenus(fichiers) {
   for (const f of fichiers) {
-    const parNom = onglets.filter((o) => o.ref == null && o.nom === f.nom);
-    const o = onglets.find((x) => x.ref != null && x.ref === f.ref) || (parNom.length === 1 ? parNom[0] : null);
+    const o = trouverOnglet(f.ref, f.nom);
     if (!o) {
       const nouveau = creerOnglet({ nom: f.nom, contenu: f.contenu });
       nouveau.docEnregistre = EditorState.create({ doc: "" }).doc;
       continue;
     }
-    if (contenu(o) === f.contenu) continue;
-    const changement = { changes: { from: 0, to: etatDe(o).doc.length, insert: f.contenu } };
-    if (o === actif) vue.dispatch(changement);
-    else o.etat = o.etat.update(changement).state;
+    if (contenu(o) !== f.contenu) modifierOnglet(o, { changes: { from: 0, to: etatDe(o).doc.length, insert: f.contenu } });
   }
   majOnglets();
   majModification();
@@ -1178,16 +1141,21 @@ function appliquerReglages() {
   if (vue) vue.requestMeasure();
 }
 
-/* Bouton de position de la console (à côté du plein écran) : il montre où la console va aller. */
-function majBoutonConsole() {
-  const bouton = $("#btn-position-console");
-  const cible = reglages.position_console === "droite" ? "bas" : "droite";
+/* Bouton à bascule : son icône et son aide montrent ce qu'un clic va faire (cible). */
+function majBoutonBascule(bouton, cible, aide, nomIcone) {
   if (bouton.dataset.cible === cible) return;
   bouton.dataset.cible = cible;
-  bouton.dataset.aide = cible === "droite" ? "Mettre la console à droite" : "Mettre la console en bas";
-  bouton.setAttribute("aria-label", bouton.dataset.aide);
-  bouton.dataset.icone = "console-" + cible;
-  bouton.innerHTML = icone(bouton.dataset.icone);
+  bouton.dataset.aide = aide;
+  bouton.setAttribute("aria-label", aide);
+  bouton.dataset.icone = nomIcone;
+  bouton.innerHTML = icone(nomIcone);
+}
+
+/* Bouton de position de la console (à côté du plein écran) : il montre où la console va aller. */
+function majBoutonConsole() {
+  const cible = reglages.position_console === "droite" ? "bas" : "droite";
+  majBoutonBascule($("#btn-position-console"), cible,
+                   cible === "droite" ? "Mettre la console à droite" : "Mettre la console en bas", "console-" + cible);
 }
 document.querySelectorAll("#choix-theme button").forEach((b) =>
   (b.onclick = () => changerReglages({ theme: b.dataset.valeur })));
@@ -1198,34 +1166,25 @@ document.querySelectorAll("#choix-theme button").forEach((b) =>
 const ecranEtroit = window.matchMedia("(max-width: 500px)");
 function colonneFichiers() { return document.body.classList.contains("fichiers-colonne"); }
 function majDispositionFichiers() {
-  const windowsOnglets = document.body.classList.contains("windows-onglets"); // onglets dans la barre de titre
-  const colonne = reglages.disposition_fichiers === "colonne" && !ecranEtroit.matches && !windowsOnglets;
+  const colonne = reglages.disposition_fichiers === "colonne" && !ecranEtroit.matches;
   const col = $("#colonne-fichiers");
   col.style.width = reglages.largeur_fichiers + "px";
   const bouton = $("#btn-disposition-fichiers");
-  bouton.hidden = ecranEtroit.matches || windowsOnglets;
+  bouton.hidden = ecranEtroit.matches;
   const cible = colonne ? "onglets" : "colonne";
-  if (bouton.dataset.cible !== cible) {
-    bouton.dataset.cible = cible;
-    bouton.dataset.aide = colonne ? "Afficher les fichiers en onglets" : "Afficher les fichiers en colonne";
-    bouton.setAttribute("aria-label", bouton.dataset.aide);
-    bouton.dataset.icone = "fichiers-" + cible;
-    bouton.innerHTML = icone(bouton.dataset.icone);
-  }
+  majBoutonBascule(bouton, cible, "Afficher les fichiers en " + cible, "fichiers-" + cible);
   if (colonne === colonneFichiers()) return;
   document.body.classList.toggle("fichiers-colonne", colonne);
   col.hidden = !colonne;
   $("#separateur-fichiers").hidden = !colonne;
-  if (!windowsOnglets) {
-    if (colonne) {
-      col.appendChild($("#onglets"));
-      $(".entete-fichiers").appendChild(bouton);
-    } else {
-      $(".barre-onglets").prepend($("#onglets"));
-      $("#btn-plein-ecran-editeur").before(bouton);
-    }
-    $(".nom-fichier-editeur").hidden = !colonne;
+  if (colonne) {
+    col.appendChild($("#onglets"));
+    $(".entete-fichiers").appendChild(bouton);
+  } else {
+    $(".barre-onglets").prepend($("#onglets"));
+    $("#btn-plein-ecran-editeur").before(bouton);
   }
+  $(".nom-fichier-editeur").hidden = !colonne;
   $("#onglets").setAttribute("aria-orientation", colonne ? "vertical" : "horizontal");
   if (actif) majOnglets();
   if (vue) vue.requestMeasure();
@@ -1297,6 +1256,9 @@ $("#btn-plein-ecran").onclick = () => basculerPleinEcran("console");
 $("#btn-plein-ecran-editeur").onclick = () => basculerPleinEcran("editeur");
 $("#sortir-plein-ecran").onclick = () => basculerPleinEcran(null);
 
+/* Bornes des réglages : données par Python (parametres.py), la seule source. */
+let LIMITES = null;  // { taille_police: [min, max], ... }
+
 /* Taille du texte : curseur de zoom dans la barre d'état (14 px = 100 %). */
 const TAILLE_NORMALE = 14;
 function majZoom() {
@@ -1309,46 +1271,76 @@ $("#zoom-plus").onclick = () => changerTaille(+1);
 $("#zoom-valeur").onclick = () => changerTaille(null);
 requeteSombre.addEventListener("change", appliquerReglages);
 
-let minuteurReglages = null;
-function changerReglages(changements, enregistrerTout = false) {
+/* Enregistrés par Python un instant après (le curseur de zoom en envoie beaucoup d'affilée).
+   Les changements s'additionnent : un thème choisi juste avant un zoom n'est pas perdu. */
+let minuteurReglages = null, reglagesAEnvoyer = {};
+function changerReglages(changements, { appliquer = true } = {}) {
   Object.assign(reglages, changements);
-  appliquerReglages();
+  Object.assign(reglagesAEnvoyer, changements);
+  if (appliquer) appliquerReglages();
   clearTimeout(minuteurReglages);
-  minuteurReglages = setTimeout(() => api.changer_reglages(changements), enregistrerTout ? 0 : 250);
+  minuteurReglages = setTimeout(() => {
+    const envoi = reglagesAEnvoyer;
+    reglagesAEnvoyer = {};
+    api.changer_reglages(envoi);
+  }, 250);
 }
 
 function changerTaille(delta) {
-  const taille = delta === null ? TAILLE_NORMALE : Math.max(8, Math.min(40, reglages.taille_police + delta));
+  const taille = delta === null ? TAILLE_NORMALE : borner(reglages.taille_police + delta, LIMITES.taille_police);
   changerReglages({ taille_police: taille });
 }
 
-
-/* Redimensionnement de la console avec le séparateur. */
-(function () {
-  const sep = $("#separateur");
+/* Séparateurs à faire glisser. debut(e) est appelée à l'appui et renvoie
+   { horizontal, bouger(ev), finir() } pour ce glissement. */
+function separateur(sep, debut) {
   sep.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     sep.setPointerCapture(e.pointerId);
     sep.classList.add("glisse");
-    const droite = reglages.position_console === "droite";
+    const g = debut(e);
     document.body.classList.add("redimensionne");
-    document.body.classList.toggle("horizontal", droite);
-    const zone = $("#espace-travail").getBoundingClientRect();
-    const bouger = (ev) => {
-      const p = droite ? (zone.right - ev.clientX) / zone.width : (zone.bottom - ev.clientY) / zone.height;
-      reglages.proportion_console = Math.max(0.15, Math.min(0.85, p));
-      appliquerReglages();
-    };
-    const finir = () => {
+    document.body.classList.toggle("horizontal", g.horizontal);
+    sep.addEventListener("pointermove", g.bouger);
+    sep.addEventListener("pointerup", () => {
       sep.classList.remove("glisse");
       document.body.classList.remove("redimensionne", "horizontal");
-      sep.removeEventListener("pointermove", bouger);
-      api.changer_reglages({ proportion_console: reglages.proportion_console });
-    };
-    sep.addEventListener("pointermove", bouger);
-    sep.addEventListener("pointerup", finir, { once: true });
+      sep.removeEventListener("pointermove", g.bouger);
+      g.finir();
+      if (vue) vue.requestMeasure();
+    }, { once: true });
   });
-})();
+}
+const borner = (valeur, [min, max]) => Math.max(min, Math.min(max, valeur));
+
+/* Taille de la console. */
+separateur($("#separateur"), () => {
+  const droite = reglages.position_console === "droite";
+  const zone = $("#espace-travail").getBoundingClientRect();
+  return {
+    horizontal: droite,
+    bouger: (ev) => {
+      const p = droite ? (zone.right - ev.clientX) / zone.width : (zone.bottom - ev.clientY) / zone.height;
+      reglages.proportion_console = borner(p, LIMITES.proportion_console);
+      appliquerReglages();
+    },
+    finir: () => changerReglages({ proportion_console: reglages.proportion_console }, { appliquer: false }),
+  };
+});
+
+/* Largeur de la colonne des fichiers. */
+separateur($("#separateur-fichiers"), () => {
+  const zone = $("#zone-editeur").getBoundingClientRect();
+  const [min, max] = LIMITES.largeur_fichiers;
+  return {
+    horizontal: true,
+    bouger: (ev) => {
+      reglages.largeur_fichiers = Math.round(borner(ev.clientX - zone.left, [min, Math.min(max, zone.width * 0.6)]));
+      $("#colonne-fichiers").style.width = reglages.largeur_fichiers + "px";
+    },
+    finir: () => changerReglages({ largeur_fichiers: reglages.largeur_fichiers }, { appliquer: false }),
+  };
+});
 
 /* ------------------------------------------------------------------ *
  * Version : nouvelle version disponible, fenêtre « À propos »         *
@@ -1365,16 +1357,15 @@ async function verifierMiseAJour() {
 }
 
 function aPropos() {
-  const d = document.createElement("div");
-  d.className = "dialogue a-propos";
+  const d = creer("div", "dialogue a-propos");
   d.setAttribute("role", "dialog");
   d.setAttribute("aria-label", "À propos de Squamata");
   // Titre : « Squamata », dont le S est le logo.
   d.insertAdjacentHTML("beforeend", `<h2 class="nom-logo" aria-label="Squamata"><span aria-hidden="true">quamata</span></h2><dl>
     <dt>Version actuelle</dt><dd class="actuelle"></dd>
-    <dt>Dernière version</dt><dd class="derniere"></dd>
+    <dt class="ecart">Dernière version</dt><dd class="derniere ecart"></dd>
+    <dd class="choix-verifier" hidden><label><input type="checkbox"> Vérifier chaque jour</label></dd>
     <dt class="ecart">Python</dt><dd class="python ecart"></dd></dl>
-    <label class="choix-verifier" hidden><input type="checkbox"> Vérifier chaque jour s'il y a une nouvelle version</label>
     <div class="pied-dialogue"></div>`);
   // Le serpent seul (sans le carré), recadré sur son tracé, dans la couleur du texte.
   const serpent = $("#badge-version svg path").getAttribute("d");
@@ -1382,38 +1373,45 @@ function aPropos() {
     `<svg viewBox="7.8 6.6 15.7 19.8" aria-hidden="true"><path transform="translate(.2 .8)" d="${serpent}"/></svg>`);
   $(".actuelle", d).textContent = infos.version;
   $(".python", d).textContent = infos.python;
+  if (api.mise_a_jour) {
+    const choix = $(".choix-verifier", d);
+    choix.hidden = false;
+    choix.title = "Regarder une fois par jour s'il existe une nouvelle version de Squamata";
+    $("input", choix).checked = reglages.verifier_mises_a_jour !== false;
+    $("input", choix).onchange = async (e) => {
+      clearTimeout(minuteurReglages);  // enregistré tout de suite : mise_a_jour() le relit
+      Object.assign(reglagesAEnvoyer, { verifier_mises_a_jour: e.target.checked });
+      reglages.verifier_mises_a_jour = e.target.checked;
+      await api.changer_reglages(reglagesAEnvoyer);
+      reglagesAEnvoyer = {};
+      await verifierMiseAJour();
+      if (dialogueOuvert === d) majAPropos(d);  // sur place : rouvrir ferait scintiller la page
+    };
+  }
+  majAPropos(d);
+  ouvrirDialogue(d);
+}
+
+/* Ligne « Dernière version » et boutons, selon ce que la vérification a trouvé. */
+function majAPropos(d) {
   const derniere = $(".derniere", d), pied = $(".pied-dialogue", d);
+  derniere.textContent = "";
+  pied.textContent = "";
   const bouton = (texte, style, action) => {
-    const b = document.createElement("button");
-    b.className = "bouton " + style;
-    b.textContent = texte;
+    const b = creer("button", "bouton " + style, texte);
     b.onclick = action;
     pied.appendChild(b);
   };
   const ouvrirGithub = () => (api.ouvrir_page_telechargement ? api.ouvrir_page_telechargement()
-    : window.open("https://github.com/nivivier/Squamata/releases/latest", "_blank", "noopener"));
-  if (!api.mise_a_jour) {
-    derniere.innerHTML = '<span class="a-jour">✓ toujours à jour</span>';  // version web
-  } else if (infosMaj && infosMaj.plusRecente) {
-    derniere.innerHTML = '<span class="nouvelle"></span>';
-    $(".nouvelle", derniere).textContent = infosMaj.derniere + " · nouvelle";
+    : window.open(infos.pageTelechargement, "_blank", "noopener"));
+  if (infosMaj && infosMaj.plusRecente) {
+    derniere.appendChild(creer("span", "nouvelle", infosMaj.derniere + " · Nouvelle"));
   } else if (infosMaj && !infosMaj.verifier) {
-    derniere.innerHTML = '<span class="discret">vérification désactivée</span>';
+    derniere.innerHTML = '<span class="discret">Vérification désactivée</span>';
   } else if (infosMaj && infosMaj.derniere) {
-    derniere.innerHTML = '<span class="a-jour">✓ tu as la dernière</span>';
+    derniere.innerHTML = '<span class="a-jour">✓ À jour</span>';
   } else {
-    derniere.innerHTML = '<span class="discret">pas encore vérifiée</span>';
-  }
-  if (api.mise_a_jour) {
-    const choix = $(".choix-verifier", d);
-    choix.hidden = false;
-    $("input", choix).checked = reglages.verifier_mises_a_jour !== false;
-    $("input", choix).onchange = async (e) => {
-      reglages.verifier_mises_a_jour = e.target.checked;
-      await api.changer_reglages({ verifier_mises_a_jour: e.target.checked });
-      await verifierMiseAJour();
-      aPropos();  // réaffiche avec le nouvel état
-    };
+    derniere.innerHTML = '<span class="discret">Pas encore vérifiée</span>';
   }
   if (infosMaj && infosMaj.plusRecente) {
     bouton("Plus tard", "lien", fermerDialogue);
@@ -1422,7 +1420,6 @@ function aPropos() {
     bouton("Voir sur GitHub", "lien", ouvrirGithub);
     bouton("Fermer", "principal", fermerDialogue);
   }
-  ouvrirDialogue(d);
 }
 
 /* Annuler / Refaire (écran tactile) : le bouton ne prend pas le focus, sinon le clavier
@@ -1432,32 +1429,6 @@ for (const [id, commande] of [["#btn-annuler", undo], ["#btn-refaire", redo]]) {
   $(id).addEventListener("mousedown", (e) => e.preventDefault());
   $(id).onclick = () => commande(vue);
 }
-
-/* Largeur de la colonne des fichiers, avec son séparateur. */
-(function () {
-  const sep = $("#separateur-fichiers");
-  sep.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    sep.setPointerCapture(e.pointerId);
-    sep.classList.add("glisse");
-    document.body.classList.add("redimensionne", "horizontal");
-    const zone = $("#zone-editeur").getBoundingClientRect();
-    const bouger = (ev) => {
-      const max = Math.min(400, zone.width * 0.6);
-      reglages.largeur_fichiers = Math.round(Math.max(110, Math.min(max, ev.clientX - zone.left)));
-      $("#colonne-fichiers").style.width = reglages.largeur_fichiers + "px";
-    };
-    const finir = () => {
-      sep.classList.remove("glisse");
-      document.body.classList.remove("redimensionne", "horizontal");
-      sep.removeEventListener("pointermove", bouger);
-      api.changer_reglages({ largeur_fichiers: reglages.largeur_fichiers });
-      if (vue) vue.requestMeasure();
-    };
-    sep.addEventListener("pointermove", bouger);
-    sep.addEventListener("pointerup", finir, { once: true });
-  });
-})();
 
 /* Zoom à la molette et au trackpad : Ctrl + molette (Cmd + molette sur Mac) et pincement,
    comme Ctrl/Cmd + et −. Le navigateur (et WebView2) ne zoome alors pas toute la page.
@@ -1485,7 +1456,7 @@ for (const [id, commande] of [["#btn-annuler", undo], ["#btn-refaire", redo]]) {
   document.addEventListener("gesturechange", (e) => {
     e.preventDefault();
     if (geste === null) return;
-    const taille = Math.max(8, Math.min(40, Math.round(geste * e.scale)));
+    const taille = borner(Math.round(geste * e.scale), LIMITES.taille_police);
     if (taille !== reglages.taille_police) changerReglages({ taille_police: taille });
   });
   document.addEventListener("gestureend", (e) => { e.preventDefault(); geste = null; });
@@ -1639,6 +1610,9 @@ async function demarrer() {
   api = window.pywebview.api;
   infos = await api.demarrer();
   reglages = infos.reglages;
+  LIMITES = infos.limites;
+  fonctionsPython = new Set(infos.fonctions);
+  Object.assign($("#zoom-curseur"), { min: LIMITES.taille_police[0], max: LIMITES.taille_police[1] });
   document.body.classList.add("os-" + infos.plateforme);
   document.body.classList.toggle("version-web", !!infos.web);
   document.body.classList.toggle("barre-titre-mac", !!infos.barreTitreMac);
@@ -1648,7 +1622,7 @@ async function demarrer() {
   $("#numero-version").textContent = infos.version;
   $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
   $("#badge-version").onclick = aPropos;
-  // Nouvelle version ? (application installée ; la version web est toujours la dernière)
+  // Nouvelle version ? (application, et version web : le site qui l'héberge peut être en retard)
   if (api.mise_a_jour) setTimeout(verifierMiseAJour, 3000);
   // Version web : pas de fichiers récents ni de chemin (le navigateur ne donne pas les chemins).
   if (!api.fichiers_recents) $("#btn-recents").hidden = true;
@@ -1684,31 +1658,16 @@ function etatOnglets() {
   };
 }
 
-/* Windows : barre de titre dessinée par la page. Deux dispositions à l'essai :
-   - « onglets » : les onglets montent dans la barre de titre, comme dans le Bloc-notes ; sous la
-     barre d'outils, un en-tête « Éditeur » comme celui de la console ;
-   - « outils » : la barre d'outils devient la barre de titre, comme sur Mac (et la barre d'accès
-     rapide d'Office) ; les onglets restent au-dessus de l'éditeur. */
-const DISPOSITION_WINDOWS = "outils";
-function activerBarreTitreWindows(disposition = DISPOSITION_WINDOWS) {
-  document.body.classList.add("barre-titre-windows", "windows-" + disposition);
-  if (disposition === "outils") {
-    $(".droite-barre").appendChild($(".boutons-fenetre"));
-  } else {
-    $(".barre-titre").hidden = false;
-    $(".emplacement-onglets").appendChild($("#onglets"));
-    $(".titre-editeur").hidden = false;
-  }
-  if (reglages.disposition_fichiers) majDispositionFichiers();
+/* Windows : la barre d'outils devient la barre de titre, comme sur Mac (et la barre d'accès
+   rapide d'Office), avec les boutons de la fenêtre à droite. */
+function activerBarreTitreWindows() {
+  document.body.classList.add("barre-titre-windows");
   for (const b of document.querySelectorAll(".bouton-fenetre")) {
     b.onclick = () => api && api.commande_fenetre && api.commande_fenetre(b.dataset.commande);
   }
 }
-// Pour essayer ailleurs (navigateur, Mac) : ajouter #barre-windows ou #barre-windows-outils à l'adresse.
-if (location.hash.startsWith("#barre-windows")) {
-  document.addEventListener("DOMContentLoaded",
-    () => activerBarreTitreWindows(location.hash === "#barre-windows-outils" ? "outils" : "onglets"));
-}
+// Pour essayer ailleurs (navigateur, Mac) : ajouter #barre-windows à l'adresse.
+if (location.hash.startsWith("#barre-windows")) document.addEventListener("DOMContentLoaded", () => activerBarreTitreWindows());
 
 /* Commenter / Décommenter : entrées du clic droit sur le code (voir clic_droit.py). Le raccourci
    Ctrl/Cmd + / (alterner) vient des raccourcis par défaut de CodeMirror. Commenter ajoute « # »
@@ -1731,7 +1690,13 @@ document.addEventListener("mousedown", (e) => {
   if (e.button === 2 && api && api.clic_droit_sur_code) api.clic_droit_sur_code(!!e.target.closest("#editeur"));
 }, true);
 
-window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers, commenter };
+/* macOS : menu « À propos de Squamata ». Pas par-dessus une question en cours (enregistrer…). */
+function aProposDepuisLeMenu() {
+  if (!infos || (dialogueOuvert && !dialogueOuvert.classList.contains("a-propos"))) return;
+  aPropos();
+}
+
+window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers, commenter, aPropos: aProposDepuisLeMenu };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });

@@ -167,7 +167,6 @@
 :root[data-theme="fantaisie"] .barre-outils,
 :root[data-theme="fantaisie"] .barre-onglets,
 :root[data-theme="fantaisie"] #colonne-fichiers,
-:root[data-theme="fantaisie"] .barre-titre,
 :root[data-theme="fantaisie"] .entete-console {
   background: linear-gradient(90deg, #d8f4ec, #e2f0ff 50%, #fff3d4) fixed;
 }
@@ -182,10 +181,7 @@
   width: 34px; height: 34px; margin-bottom: 8px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg opacity='1'%3E%3Cg fill='%23ff5fa8'%3E%3Ccircle cx='20.0' cy='11.0' r='6.5'/%3E%3Ccircle cx='28.6' cy='17.2' r='6.5'/%3E%3Ccircle cx='25.3' cy='27.3' r='6.5'/%3E%3Ccircle cx='14.7' cy='27.3' r='6.5'/%3E%3Ccircle cx='11.4' cy='17.2' r='6.5'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='5.0' fill='%23ffd23f'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
 }
-/* border-box : sans cela, le dégradé se répète sous la bordure transparente (bandes sur les côtés). */
-:root[data-theme="fantaisie"] .bouton.principal { background: linear-gradient(135deg, #ff4fa3, #8b5cf6) border-box; }
-:root[data-theme="fantaisie"] .bouton.principal:hover { background: linear-gradient(135deg, #ff3593, #7c48f0) border-box; }
-:root[data-theme="fantaisie"] .logo, :root[data-theme="fantaisie"] .logo-titre { filter: hue-rotate(150deg) saturate(1.3); }
+:root[data-theme="fantaisie"] .logo { filter: hue-rotate(150deg) saturate(1.3); }
 :root[data-theme="fantaisie"] .segments.compact button.actif { color: var(--accent); }
 
 /* Thème Squamata : les couleurs du logo (vert émeraude, bleu canard, œil orange) et des écailles. */
@@ -236,7 +232,6 @@
 :root[data-theme="squamata"] .barre-outils,
 :root[data-theme="squamata"] .barre-onglets,
 :root[data-theme="squamata"] #colonne-fichiers,
-:root[data-theme="squamata"] .barre-titre,
 :root[data-theme="squamata"] .entete-console {
   background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
 }
@@ -311,93 +306,9 @@ body:not(.pret) { visibility: hidden; }
 body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-left: 84px; padding-right: 84px; }
 /* Boutons à la même hauteur que ceux de macOS (centrés dans les 52 px de la barre de titre). */
 body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
-/* Windows : barre de titre dessinée par la page (voir barre_titre_windows.py). Comme dans le
-   Bloc-notes : onglets en haut, l'onglet actif se fond dans la barre d'outils en dessous. */
-.barre-titre {
-  flex: none;
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  height: 40px;
-  background: var(--fond-barre);
-  -webkit-app-region: drag; app-region: drag; /* zones vides : déplacent la fenêtre */
-}
-.barre-titre::before { /* voile : la barre de titre un peu plus foncée que la barre d'outils */
-  content: ""; position: absolute; inset: 0 0 1px; pointer-events: none; /* pas sur le filet du bas */
-  background: rgba(0, 0, 0, 0.065);
-}
-:root[data-theme="sombre"] .barre-titre::before { background: rgba(0, 0, 0, 0.26); }
-.logo-titre { position: relative; flex: none; align-self: center; width: 18px; height: 18px; margin: 0 6px 0 14px; }
-.emplacement-onglets { position: relative; flex: 0 1 auto; min-width: 0; display: flex; }
-.barre-titre #onglets {
-  flex: 0 1 auto; gap: 0; padding: 0 6px 0 4px; align-items: flex-end;
-  -webkit-app-region: no-drag; app-region: no-drag;
-}
-/* Toujours une zone vide pour attraper la fenêtre, même avec beaucoup d'onglets. */
-.emplacement-onglets { margin-right: 48px; }
-/* Onglets comme ceux de Windows 11 (TabView du Bloc-notes) : tous de même largeur, entre 100 et
-   240 px, 32 px de haut, croix de 10 px dans une zone de 32 × 24 px, « + » juste après le dernier
-   onglet, filets entre les onglets inactifs. On garde le trait aux couleurs du logo. */
-.barre-titre .onglet {
-  flex: 0 1 240px; width: 240px; min-width: 100px; max-width: 240px;
-  height: 32px; padding: 0 4px 0 12px; gap: 2px;
-  border-radius: 8px 8px 0 0; font-size: 12px;
-}
-/* Filet gris autour de l'onglet actif et sous la barre de titre ; l'onglet actif, posé dessus,
-   l'interrompt et se fond dans la barre d'outils. */
-.barre-titre { box-shadow: inset 0 -1px 0 var(--bordure); }
-.barre-titre .onglet.actif { background: var(--fond-barre); border-color: var(--bordure); font-weight: 600; } /* semi-gras, comme sous Windows */
-/* Pied de l'onglet actif comme sous Windows 11 : coins de 8 px en haut, et en bas deux arrondis
-   évasés de 4 px qui le raccordent au filet de la barre. L'onglet ne coupe plus ce qui dépasse :
-   le trait vert est donc arrondi lui-même. */
-.pied-onglet { display: none; }
-.barre-titre .onglet { overflow: visible; }
-/* Trait vert : il remplace la bordure du haut et suit l'arrondi de 8 px, en s'affinant jusqu'aux
-   côtés gris (bande en dégradé dont on ne garde que la bordure, par un masque). */
-.barre-titre .onglet.actif::before {
-  top: -1px; left: -1px; right: -1px; height: 8px; box-sizing: border-box;
-  border: solid transparent; border-width: 2px 1px 0; border-radius: 8px 8px 0 0;
-  background: linear-gradient(90deg, #34d399, #0891b2) border-box;
-  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
-}
-.barre-titre .onglet.actif .pied-onglet {
-  /* 5 px : 4 px d'arrondi à l'extérieur + 1 px qui recouvre le bas de la bordure de l'onglet. */
-  display: block; position: absolute; bottom: 0; width: 5px; height: 5px;
-  background: inherit; /* même fond que l'onglet, dégradés des thèmes compris */
-  -webkit-mask: radial-gradient(circle at var(--centre), transparent 3.7px, #000 4.1px);
-  mask: radial-gradient(circle at var(--centre), transparent 3.7px, #000 4.1px);
-}
-.barre-titre .pied-onglet.gauche { left: -5px; --centre: 0 0; }   /* -4 px, plus la bordure de 1 px */
-.barre-titre .pied-onglet.droite { right: -5px; --centre: 100% 0; }
-.barre-titre .pied-onglet::before { /* filet gris de 1 px qui raccorde le côté de l'onglet au filet de la barre */
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(circle at var(--centre), var(--bordure) 4.8px, transparent 5.2px);
-}
-.barre-titre .onglet:not(.actif):hover { background: rgba(127, 127, 127, 0.12); }
-.barre-titre .onglet:not(.actif)::after { /* filet à droite, caché à côté de l'onglet actif ou survolé */
-  content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 1px;
-  background: var(--bordure);
-}
-.barre-titre .onglet:hover::after, .barre-titre .onglet:has(+ .onglet.actif)::after,
-.barre-titre .onglet:has(+ .onglet:hover)::after, .barre-titre .onglet:has(+ .nouvel-onglet)::after { display: none; }
-.barre-titre .fermer-onglet { width: 32px; height: 24px; border-radius: 4px; }
-/* Croix et « + » : les icônes de Windows (Segoe Fluent Icons), aux tailles du TabView de Windows 11.
-   Les icônes de l'application, plus fines et avec des marges, y paraissaient trop petites. */
-.barre-titre .fermer-onglet .icone, .barre-titre .nouvel-onglet .icone { display: none !important; }
-.barre-titre .fermer-onglet::before, .barre-titre .nouvel-onglet::before {
-  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-weight: normal; line-height: 1;
-}
-.barre-titre .fermer-onglet::before { content: "\E711"; font-size: 12px; }
-.barre-titre .nouvel-onglet::before { content: "\E710"; font-size: 14px; }
-/* Modifié : le point remplace la croix, qui revient au survol. */
-.barre-titre .onglet.modifie .fermer-onglet::before { display: none; }
-.barre-titre .onglet.modifie .fermer-onglet:hover::before { display: block; }
-.barre-titre .nouvel-onglet {
-  align-self: flex-end; width: 32px; height: 24px; margin: 0 0 4px 4px; border-radius: 4px;
-  color: var(--texte);
-}
+/* Windows : la barre d'outils sert de barre de titre, dessinée par la page (voir
+   barre_titre_windows.py) : ses parties vides déplacent la fenêtre, les boutons de la fenêtre
+   se collent à droite, sur toute sa hauteur. */
 .boutons-fenetre { position: relative; display: flex; margin-left: auto; -webkit-app-region: no-drag; app-region: no-drag; }
 .bouton-fenetre {
   width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0;
@@ -408,27 +319,14 @@ body.barre-titre-mac:not(.plein-ecran-mac) .barre-outils { padding-top: 0; }
 .bouton-fenetre.fermer:hover { background: #c42b1c; color: #fff; }
 .bouton-fenetre .si-agrandie, body.fenetre-agrandie .bouton-fenetre .si-normale { display: none; }
 body.fenetre-agrandie .bouton-fenetre .si-agrandie { display: inline; }
-/* Disposition « outils » : la barre d'outils sert de barre de titre (ses parties vides déplacent
-   la fenêtre) ; les boutons de la fenêtre se collent à droite, sur toute sa hauteur. */
-body.windows-outils .barre-outils {
+body:not(.barre-titre-windows) .boutons-fenetre { display: none; }
+body.barre-titre-windows .barre-outils {
   height: 48px; padding-top: 0; padding-right: 0;
   -webkit-app-region: drag; app-region: drag;
 }
-body.windows-outils .barre-outils button, body.windows-outils .bouton-double,
-body.windows-outils .boutons-fenetre { -webkit-app-region: no-drag; app-region: no-drag; }
-body.windows-outils .boutons-fenetre { align-self: stretch; }
-body.windows-outils .droite-barre { -webkit-app-region: no-drag; app-region: no-drag; }
-/* Thèmes fantaisie et Squamata : la barre de titre garde le dégradé du thème, mais l'onglet actif
-   et la barre d'outils restent gris clair, comme dans les applications Windows. */
-:root[data-theme="fantaisie"] body.windows-onglets .barre-outils,
-:root[data-theme="fantaisie"] .barre-titre .onglet.actif,
-:root[data-theme="squamata"] body.windows-onglets .barre-outils,
-:root[data-theme="squamata"] .barre-titre .onglet.actif { background: #f6f7f9; }
-/* Sous la barre de titre : barre d'outils sans marge du haut, séparée de l'éditeur par un trait. */
-body.windows-onglets .barre-outils { height: 46px; padding-top: 0; box-shadow: inset 0 -1px 0 var(--bordure); }
-/* La barre des onglets de l'éditeur devient un en-tête « Éditeur », comme celui de la console. */
-body.windows-onglets .barre-onglets { padding-left: 18px; justify-content: space-between; }
-body.console-plein-ecran .barre-titre, body.editeur-plein-ecran .barre-titre { display: none; }
+body.barre-titre-windows .barre-outils button, body.barre-titre-windows .bouton-double,
+body.barre-titre-windows .droite-barre { -webkit-app-region: no-drag; app-region: no-drag; }
+body.barre-titre-windows .boutons-fenetre { align-self: stretch; }
 /* Logo → première icône : 20 px, comme entre deux boutons (6 + 5 + padding 9). */
 .marque { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: 5px; }
 .logo { width: 26px; height: 26px; flex: none; }
@@ -436,9 +334,9 @@ body:not(.version-web) .marque .logo { display: none; }
 /* Sans logo : rien à gauche, « Nouveau » s'aligne sur le premier onglet. */
 body:not(.version-web) .marque { display: none; }
 /* Windows, barre d'outils dans la barre de titre : l'icône de l'application en haut à gauche,
-   comme dans toutes les fenêtres Windows (18 px, comme dans la disposition « onglets »). */
-body.windows-outils.barre-titre-windows .barre-outils .marque { display: flex; margin-left: 2px; }
-body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; height: 18px; }
+   comme dans toutes les fenêtres Windows (18 px). */
+body.barre-titre-windows .barre-outils .marque { display: flex; margin-left: 2px; }
+body.barre-titre-windows .barre-outils .marque .logo { display: block; width: 18px; height: 18px; }
 .groupe-boutons {
   display: flex;
   gap: 2px;
@@ -548,8 +446,6 @@ body.windows-outils .barre-outils .marque .logo { display: block; width: 18px; h
 }
 .onglet.enregistre .fermer-onglet:hover .icone { display: block; }
 .onglet.enregistre .fermer-onglet:hover::after { display: none; }
-.barre-titre .onglet.enregistre .fermer-onglet::before { display: none; }
-.barre-titre .onglet.enregistre .fermer-onglet:hover::before { display: block; }
 .nouvel-onglet { align-self: center; margin-left: 3px; color: var(--texte-doux); }
 .nouvel-onglet .icone { width: 15px; height: 15px; }
 .nouvel-onglet:hover { color: var(--texte); background: rgba(127, 127, 127, 0.14); }
@@ -879,12 +775,24 @@ button { font: inherit; color: inherit; }
 .bouton:active { transform: scale(0.98); }
 /* Exécuter : le dégradé du logo (sauf dans le thème fantaisie, qui a le sien). */
 .bouton.principal {
-  background: linear-gradient(135deg, #34d399, #0891b2) border-box;
+  /* border-box : sans cela, le dégradé se répète sous la bordure transparente (bandes sur les côtés). */
+  background: var(--degrade-executer) border-box;
   border-color: transparent;
   color: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-.bouton.principal:hover { background: linear-gradient(135deg, #22c48b, #077e9c) border-box; }
+.bouton.principal:hover { background: var(--degrade-executer-survol) border-box; }
+/* Variables de ces couleurs : la fenêtre « À propos » les reprend (bouton Télécharger, case cochée). */
+:root {
+  --degrade-executer: linear-gradient(135deg, #34d399, #0891b2);
+  --degrade-executer-survol: linear-gradient(135deg, #22c48b, #077e9c);
+  --couleur-executer: #10b981;  /* une seule teinte, là où un dégradé ne va pas (case à cocher) */
+}
+:root[data-theme="fantaisie"] {
+  --degrade-executer: linear-gradient(135deg, #ff4fa3, #8b5cf6);
+  --degrade-executer-survol: linear-gradient(135deg, #ff3593, #7c48f0);
+  --couleur-executer: #a855f7;
+}
 .dialogue .bouton.principal { background: var(--accent); color: var(--accent-texte); padding: 0 18px; }
 .dialogue .bouton.principal:hover { background: var(--accent-survol); }
 .bouton.danger { background: var(--danger); border-color: transparent; color: #fff; }
@@ -1148,22 +1056,32 @@ kbd {
 .dialogue p { margin: 0 0 6px; line-height: 1.5; color: var(--texte-doux); }
 .dialogue.question { width: min(420px, calc(100vw - 40px)); }
 /* À propos (clic sur le numéro de version, en bas à droite) */
-.dialogue.a-propos { width: min(360px, calc(100vw - 40px)); text-align: center; }
+/* Même marge de 28 px tout autour ; la largeur suit le contenu. */
+.dialogue.a-propos { width: auto; max-width: calc(100vw - 40px); padding: 28px; text-align: center; }
 /* « Squamata » avec le serpent du logo pour S : hauteur d'une majuscule, posé sur la ligne. */
 .a-propos .nom-logo {
   display: flex; justify-content: center; align-items: baseline; gap: 1px;
-  margin: 6px 0 18px; font-size: 30px; font-weight: 700; letter-spacing: -0.01em;
+  /* -0.16em : l'espace au-dessus des majuscules, pour 28 px pile entre le bord et le haut du S. */
+  margin: -0.16em 0 20px; font-size: 30px; line-height: 1; font-weight: 700; letter-spacing: -0.01em;
 }
 .a-propos .nom-logo svg { height: 0.72em; width: auto; aspect-ratio: 15.7 / 19.8; flex: none; margin-right: 0.02em; transform: translateY(0.015em); fill: currentColor; }
 .a-propos dl { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 14px; margin: 0; text-align: left; }
 .a-propos dt { color: var(--texte-doux); }
 .a-propos dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.a-propos .ecart { margin-top: 8px; }  /* Python, un peu à part des versions de Squamata */
+.a-propos .ecart { margin-top: 8px; }  /* groupes séparés : version actuelle, dernière version, Python */
 .a-propos .nouvelle { color: var(--attention); }
 .a-propos .a-jour { color: var(--succes); font-weight: 500; }
 .a-propos .discret { color: var(--texte-discret); font-weight: 400; }
-.a-propos label { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 16px; font-size: 12.5px; color: var(--texte-doux); }
-.a-propos .pied-dialogue { justify-content: center; }
+/* Sous la dernière version, dans sa colonne. */
+.a-propos .choix-verifier { grid-column: 2; margin-top: -2px; font-weight: 400; }
+.a-propos .choix-verifier[hidden] { display: none; }
+.a-propos label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texte-doux); }
+.a-propos label input { margin: 0; }
+.a-propos .pied-dialogue { justify-content: center; margin-top: 24px; }
+/* Comme Exécuter : même couleur pour Télécharger et pour la case cochée. */
+.a-propos .bouton.principal { background: var(--degrade-executer) border-box; color: #fff; }
+.a-propos .bouton.principal:hover { background: var(--degrade-executer-survol) border-box; }
+.a-propos label input { accent-color: var(--couleur-executer); }
 .dialogue.question h2 { margin-bottom: 8px; }
 .pied-dialogue { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
 

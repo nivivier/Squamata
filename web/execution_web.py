@@ -22,6 +22,8 @@ INDISPONIBLES = {
 }
 
 
+_ABSENT = object()
+
 # Python reste chargé d'une exécution à l'autre (le recharger prendrait plusieurs
 # secondes). Pour que chaque exécution parte de zéro, comme dans l'application,
 # on note l'état de départ et on le remet avant chaque programme (voir _remettre_a_neuf).
@@ -56,9 +58,6 @@ def _remettre_a_neuf():
             module.__dict__.clear()
             module.__dict__.update(contenu)
     sys.setrecursionlimit(limite)
-
-
-_ABSENT = object()
 
 
 def _a_remettre(nom):
@@ -102,10 +101,7 @@ class _Entree:
         self._lire = lire
 
     def readline(self, *args):
-        ligne = self._lire()
-        if ligne is None:
-            raise KeyboardInterrupt
-        return ligne + "\n"
+        return _lire_reponse(self._lire) + "\n"
 
     def read(self, *args):
         return self.readline()
@@ -117,17 +113,17 @@ class _Entree:
         return True
 
 
-def _explication(exc, chemin):
-    try:
-        from squamata.erreurs import expliquer
+def _lire_reponse(lire):
+    ligne = lire()
+    if ligne is None:  # « Arrêter » pendant que le programme attendait une réponse
+        raise KeyboardInterrupt
+    return ligne
 
-        info = expliquer(exc, chemin)
-    except Exception as bug:  # ne jamais planter en expliquant une erreur
-        info = {
-            "categorie": "Erreur", "ligne": None, "fichier": chemin, "code": "", "fonction": None,
-            "explication": str(exc), "conseil": None,
-            "original": "%s: %s (explication indisponible : %s)" % (type(exc).__name__, exc, bug),
-        }
+
+def _explication(exc, chemin):
+    from squamata.execution_eleve import expliquer_sans_echec
+
+    info = expliquer_sans_echec(exc, chemin)
     nom = getattr(exc, "name", None) or ""
     if isinstance(exc, ImportError) and nom.split(".")[0] in INDISPONIBLES:
         module = nom.split(".")[0]
@@ -201,10 +197,7 @@ def executer(source, nom, autres, js_ecrire, js_lire_ligne, js_signaler, js_fich
     def entree(invite=""):
         if invite:
             sortie.write(str(invite))
-        ligne = js_lire_ligne()
-        if ligne is None:  # « Arrêter » pendant que le programme attendait une réponse
-            raise KeyboardInterrupt
-        return ligne
+        return _lire_reponse(js_lire_ligne)
 
     builtins.input = entree
     sys.argv = [chemin]

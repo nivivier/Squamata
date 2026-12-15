@@ -12,11 +12,6 @@ import sys
 
 from squamata import fichiers
 
-TAILLE_MIN = 8
-TAILLE_MAX = 40
-LARGEUR_FICHIERS_MIN = 110
-LARGEUR_FICHIERS_MAX = 400
-
 DEFAUTS = {
     "taille_police": 14,
     "position_console": "bas",  # "bas" ou "droite"
@@ -28,6 +23,20 @@ DEFAUTS = {
     "verifier_mises_a_jour": True,  # une fois par jour, voir mises_a_jour.py
     "date_verification": "",  # jour de la dernière vérification réussie (AAAA-MM-JJ)
     "derniere_version": "",  # dernière version publiée, lue ce jour-là
+}
+
+# Seule source des valeurs permises : l'interface les reçoit au démarrage (Api.demarrer), et la
+# version web aussi (infos-python.json, voir outils/construire_web.py).
+CHOIX = {
+    "position_console": ("bas", "droite"),
+    "disposition_fichiers": ("onglets", "colonne"),
+    "theme": ("auto", "clair", "sombre", "fantaisie", "squamata"),
+    "verifier_mises_a_jour": (True, False),
+}
+LIMITES = {  # (minimum, maximum)
+    "taille_police": (8, 40),
+    "proportion_console": (0.15, 0.85),
+    "largeur_fichiers": (110, 400),
 }
 
 
@@ -60,16 +69,18 @@ def charger():
                 valeur = float(valeur)
             if isinstance(valeur, type(defaut)):
                 reglages[cle] = valeur
-    reglages["taille_police"] = max(TAILLE_MIN, min(TAILLE_MAX, reglages["taille_police"]))
-    if reglages["position_console"] not in ("bas", "droite"):
-        reglages["position_console"] = DEFAUTS["position_console"]
-    if reglages["theme"] not in ("auto", "clair", "sombre", "fantaisie", "squamata"):
-        reglages["theme"] = DEFAUTS["theme"]
-    reglages["proportion_console"] = max(0.15, min(0.85, reglages["proportion_console"]))
-    if reglages["disposition_fichiers"] not in ("onglets", "colonne"):
-        reglages["disposition_fichiers"] = DEFAUTS["disposition_fichiers"]
-    reglages["largeur_fichiers"] = max(LARGEUR_FICHIERS_MIN, min(LARGEUR_FICHIERS_MAX, reglages["largeur_fichiers"]))
+    for cle, valeurs in CHOIX.items():
+        if reglages[cle] not in valeurs:
+            reglages[cle] = DEFAUTS[cle]
+    for cle, (minimum, maximum) in LIMITES.items():
+        reglages[cle] = max(minimum, min(maximum, reglages[cle]))
     return reglages
+
+
+def regles_interface():
+    """Valeurs par défaut, choix et bornes des réglages d'affichage, pour l'interface."""
+    cles = set(CHOIX) | set(LIMITES)
+    return {"defauts": {c: DEFAUTS[c] for c in cles}, "choix": CHOIX, "limites": LIMITES}
 
 
 NB_RECENTS = 5
@@ -96,17 +107,17 @@ def charger_recents():
 
 def ajouter_recent(chemin):
     recents = [chemin] + [c for c in charger_recents() if c != chemin]
-    try:
-        os.makedirs(dossier_config(), exist_ok=True)
-        fichiers.ecrire(chemin_recents(), json.dumps(recents[:NB_RECENTS], ensure_ascii=False, indent=2))
-    except OSError:
-        pass
+    _ecrire_json(chemin_recents(), recents[:NB_RECENTS])
 
 
 def enregistrer(reglages):
+    _ecrire_json(chemin_fichier(), reglages)
+
+
+def _ecrire_json(chemin, donnees):
     try:
         os.makedirs(dossier_config(), exist_ok=True)
         # Écriture sûre (fichier provisoire au nom unique, puis remplacement).
-        fichiers.ecrire(chemin_fichier(), json.dumps(reglages, ensure_ascii=False, indent=2))
+        fichiers.ecrire(chemin, json.dumps(donnees, ensure_ascii=False, indent=2))
     except OSError:
         pass  # ne pas empêcher l'élève de travailler si le disque refuse

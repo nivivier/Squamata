@@ -35,22 +35,23 @@ def _preparer_flux():
         setattr(sys, "__%s__" % nom, flux)
 
 
-def _signaler_erreur(exc, chemin):
+def expliquer_sans_echec(exc, chemin):
+    """L'erreur expliquée en français (erreurs.expliquer), ou au moins son message brut :
+    on ne doit jamais planter en expliquant une erreur. Sert aussi à la version web."""
     try:
         from squamata.erreurs import expliquer
 
-        info = expliquer(exc, chemin)
-    except Exception as bug:  # ne jamais planter en expliquant une erreur
-        info = {
-            "categorie": "Erreur",
-            "ligne": None,
-            "fichier": chemin,
-            "code": "",
-            "fonction": None,
-            "explication": str(exc),
-            "conseil": None,
+        return expliquer(exc, chemin)
+    except Exception as bug:
+        return {
+            "categorie": "Erreur", "ligne": None, "fichier": chemin, "code": "", "fonction": None,
+            "explication": str(exc), "conseil": None,
             "original": "%s: %s (explication indisponible : %s)" % (type(exc).__name__, exc, bug),
         }
+
+
+def _signaler_erreur(exc, chemin):
+    info = expliquer_sans_echec(exc, chemin)
     try:
         sys.stdout.flush()
     except Exception:

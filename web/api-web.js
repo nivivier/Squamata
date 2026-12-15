@@ -15,15 +15,16 @@
 (function () {
   const INFOS_URL = "infos-python.json";
   const DOSSIER_ELEVE = "/home/pyodide/eleve/";
-  const DEFAUTS = { taille_police: 14, position_console: "bas", proportion_console: 0.35, theme: "auto",
-                    disposition_fichiers: "onglets", largeur_fichiers: 170 };
   const CLE_REGLAGES = "squamata.reglages";
   const CLE_BROUILLON = "squamata.brouillon";
+  const CLE_MISE_A_JOUR = "squamata.mise_a_jour";  // {date, derniere} : une vérification par jour
   const DELAI_ARRET_FORCE = 1500; // ms avant de couper le worker si Python ne s'arrête pas
   const TAILLE_MAX_FICHIER = 2 * 1024 * 1024; // octets : bien plus qu'un programme d'élève
 
   const partageOk = typeof SharedArrayBuffer !== "undefined" && self.crossOriginIsolated;
-  let reglages = lireReglages();
+  let regles = null;    // défauts, choix et bornes des réglages (parametres.py, via infos-python.json)
+  let infosSite = null; // infos-python.json : version de cette page, adresse de la dernière version…
+  let reglages = null;
   const poignees = new Map();   // référence → fichier (Chrome, Edge) : on peut y réenregistrer
   let numeroPoignee = 0;
   let nomExecute = "sans_titre.py";
@@ -50,7 +51,7 @@
 
   /* ---------------- Exécution ---------------- */
   let erreurChargement = null; // message si Python n'a pas pu démarrer
-  let worker = null, pret = false, enAttente = null, enCours = false, arrete = false, minuteurArret = null;
+  let worker = null, pret = false, enAttente = null, enCours = false, arrete = false;
   // numero : exécution affichée par l'interface. occupe : le worker exécute encore un programme
   // (peut-être un ancien, en train de s'arrêter) : le suivant attend dans enAttente.
   let numero = 0, occupe = false, numeroWorker = 0;
@@ -209,18 +210,25 @@
 
   /* ---------------- Réglages et brouillon ---------------- */
   function lireReglages() {
-    try {
-      const r = Object.assign({}, DEFAUTS, JSON.parse(localStorage.getItem(CLE_REGLAGES) || "{}"));
-      r.taille_police = Math.max(8, Math.min(40, Math.round(+r.taille_police || 14)));
-      if (!["bas", "droite"].includes(r.position_console)) r.position_console = DEFAUTS.position_console;
-      if (!["auto", "clair", "sombre", "fantaisie", "squamata"].includes(r.theme)) r.theme = DEFAUTS.theme;
-      r.proportion_console = Math.max(0.15, Math.min(0.85, +r.proportion_console || 0.35));
-      if (!["onglets", "colonne"].includes(r.disposition_fichiers)) r.disposition_fichiers = DEFAUTS.disposition_fichiers;
-      r.largeur_fichiers = Math.max(110, Math.min(400, Math.round(+r.largeur_fichiers || 170)));
-      return r;
-    } catch (e) {
-      return Object.assign({}, DEFAUTS);
+    let lus = {};
+    try { lus = JSON.parse(localStorage.getItem(CLE_REGLAGES) || "{}") || {}; } catch (e) { /* illisible */ }
+    return valider(lus);
+  }
+
+  /* Mêmes règles que parametres.charger() : une valeur invalide reprend sa valeur par défaut. */
+  function valider(lus) {
+    const { defauts, choix, limites } = regles;
+    const r = {};
+    for (const [cle, defaut] of Object.entries(defauts)) {
+      const v = lus[cle];
+      if (choix[cle]) r[cle] = choix[cle].includes(v) ? v : defaut;
+      else {
+        const [min, max] = limites[cle];
+        const n = Number.isInteger(defaut) ? Math.round(+v) : +v;
+        r[cle] = Number.isFinite(n) && v !== null && v !== "" ? Math.max(min, Math.min(max, n)) : defaut;
+      }
     }
+    return r;
   }
 
   // Le travail en cours (tous les onglets) est gardé dans le navigateur :
@@ -263,6 +271,21 @@
     return ref;
   }
 
+  /* Numéros de version : comme mises_a_jour.py (« 0.3.12 » → [0, 3, 12]). */
+  function numeroVersion(v) {
+    return typeof v === "string" && /^\d+(\.\d+){0,3}$/.test(v.trim()) ? v.trim().split(".").map(Number) : null;
+  }
+  function plusRecente(derniere, actuelle) {
+    const a = numeroVersion(derniere), b = numeroVersion(actuelle);
+    if (!a || !b) return false;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (i >= a.length) return false;  // « 1.0 » avant « 1.0.1 », comme les tuples de Python
+      if (i >= b.length) return true;
+      if (a[i] !== b[i]) return a[i] > b[i];
+    }
+    return false;
+  }
+
   function plateforme() {
     const p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
     if (/mac|iphone|ipad/i.test(p)) return "mac";
@@ -275,6 +298,9 @@
     async demarrer() {
       if (!(await isoler())) return new Promise(() => {}); // la page se recharge
       const infos = await (await fetch(INFOS_URL, { cache: "no-cache" })).json(); // revérifié : jamais une ancienne version
+      regles = infos.reglages;
+      infosSite = infos;
+      reglages = lireReglages();
       creerWorker();
       setInterval(sauverBrouillon, 3000);
       addEventListener("pagehide", sauverBrouillon);
@@ -411,7 +437,7 @@
       // Si Python ne répond pas (calcul dans du code non Python), on coupe le worker.
       // (Le programme suivant, s'il y en a un, attend dans enAttente et démarre ensuite.)
       const arrete_ = numeroWorker;
-      minuteurArret = setTimeout(() => {
+      setTimeout(() => {
         if (!occupe || numeroWorker !== arrete_) return;
         worker.terminate();
         creerWorker();
@@ -419,10 +445,32 @@
       }, controle ? DELAI_ARRET_FORCE : 0);
     },
 
+    /* Comme l'application : le site qui héberge cette page n'est pas forcément à jour.
+       On lit la dernière version publiée sur le site officiel, au plus une fois par jour. */
+    async mise_a_jour() {
+      const verifier = reglages.verifier_mises_a_jour !== false;
+      let memo = {};
+      try { memo = JSON.parse(localStorage.getItem(CLE_MISE_A_JOUR) || "{}") || {}; } catch (e) { /* illisible */ }
+      const aujourdhui = new Date().toLocaleDateString("sv");  // AAAA-MM-JJ, jour local
+      if (verifier && memo.date !== aujourdhui) {
+        try {
+          const r = await fetch(infosSite.urlVersion, { cache: "no-cache", credentials: "omit" });
+          const v = r.ok ? (await r.json()).version : null;
+          if (numeroVersion(v)) {
+            memo = { date: aujourdhui, derniere: v };
+            try { localStorage.setItem(CLE_MISE_A_JOUR, JSON.stringify(memo)); } catch (e) { /* tant pis */ }
+          }
+        } catch (e) { /* pas de réseau, site injoignable : on réessaiera au prochain chargement */ }
+      }
+      const derniere = verifier && numeroVersion(memo.derniere) ? memo.derniere : null;
+      return { actuelle: infosSite.version, derniere, plusRecente: plusRecente(derniere, infosSite.version), verifier };
+    },
+
     changer_reglages(changements) {
-      Object.assign(reglages, changements || {});
-      localStorage.setItem(CLE_REGLAGES, JSON.stringify(reglages));
-      reglages = lireReglages();
+      reglages = valider(Object.assign({}, reglages, changements));
+      try {
+        localStorage.setItem(CLE_REGLAGES, JSON.stringify(reglages));
+      } catch (e) { /* stockage interdit (navigation privée…) : réglages pour cette visite seulement */ }
       return reglages;
     },
 

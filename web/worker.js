@@ -64,8 +64,9 @@ async function demarrer(message) {
   }
   pyodide = await loadPyodide({ indexURL: new URL("./pyodide/", import.meta.url).href });
   if (message.partage) pyodide.setInterruptBuffer(new Uint8Array(message.partage.interruption));
-  pyodide.setStdout({ write: (o) => { ecrire(decodeur.decode(o)); return o.length; } });
-  pyodide.setStderr({ write: (o) => { ecrire(decodeur.decode(o)); return o.length; } });
+  const sortieBrute = { write: (o) => { ecrire(decodeur.decode(o)); return o.length; } };
+  pyodide.setStdout(sortieBrute);
+  pyodide.setStderr(sortieBrute);
 
   // Les fichiers Python de Squamata (dont les explications d'erreur) vont sur le disque virtuel.
   // (dans python.json, car beaucoup d'hébergeurs refusent d'envoyer des fichiers .py)

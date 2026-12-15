@@ -1,8 +1,9 @@
-"""Windows : onglets dans la barre de titre, comme le Bloc-notes ou l'Explorateur (bêta).
+"""Windows : la barre d'outils sert de barre de titre, comme sur Mac (bêta).
 
 - La barre de titre de Windows est retirée (les bords restent : redimensionnement, ombre,
   coins arrondis, ancrage aux bords de l'écran).
-- La page dessine sa propre barre de titre : icône, onglets, boutons Réduire / Agrandir / Fermer.
+- La page dessine sa propre barre de titre : la barre d'outils, avec l'icône à gauche et les
+  boutons Réduire / Agrandir / Fermer à droite.
 - Les parties vides de cette barre sont marquées en CSS « app-region: drag » : avec le réglage
   IsNonClientRegionSupportEnabled de WebView2, Windows les traite comme une vraie barre de titre
   (déplacement, double-clic pour agrandir, ancrage, menu système).

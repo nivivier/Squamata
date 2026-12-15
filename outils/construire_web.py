@@ -29,7 +29,7 @@ import zipfile
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
-from squamata import VERSION  # noqa: E402
+from squamata import VERSION, mises_a_jour, parametres  # noqa: E402
 
 SOURCE_WEB = os.path.join(RACINE, "web")
 SOURCE_UI = os.path.join(RACINE, "squamata", "ui")
@@ -96,6 +96,10 @@ def infos_python():
         "modules": modules,
         "modulesStandards": sorted(n for n in sys.stdlib_module_names
                                    if not n.startswith("_") and n not in ABSENTS_WEB),
+        "reglages": parametres.regles_interface(),  # défauts, choix et bornes (voir api-web.js)
+        "limites": parametres.LIMITES,
+        "pageTelechargement": mises_a_jour.PAGE_TELECHARGEMENT,
+        "urlVersion": mises_a_jour.URL_VERSION,  # dernière version publiée (voir api-web.js)
     }
 
 
@@ -145,6 +149,11 @@ def construire():
     if "script-src 'self' 'unsafe-eval';" not in page:
         sys.exit("index.html : Content-Security-Policy introuvable ou modifiée.")
     page = page.replace("script-src 'self' 'unsafe-eval';", "script-src 'self';")
+    # La page peut lire le numéro de la dernière version publiée, sur le site officiel.
+    if "connect-src 'self';" not in page:
+        sys.exit("index.html : connect-src introuvable dans la Content-Security-Policy.")
+    origine = "/".join(mises_a_jour.URL_VERSION.split("/")[:3])
+    page = page.replace("connect-src 'self';", "connect-src 'self' %s;" % origine)
     with open(page_chemin, "w", encoding="utf-8") as f:
         f.write(page)
 
@@ -157,6 +166,7 @@ def construire():
         "execution_web.py": os.path.join(SOURCE_WEB, "execution_web.py"),
         "squamata/__init__.py": os.path.join(RACINE, "squamata", "__init__.py"),
         "squamata/erreurs.py": os.path.join(RACINE, "squamata", "erreurs.py"),
+        "squamata/execution_eleve.py": os.path.join(RACINE, "squamata", "execution_eleve.py"),
     }
     paquet = {}
     for nom, chemin in fichiers_python.items():

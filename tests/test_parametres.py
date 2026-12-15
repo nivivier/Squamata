@@ -31,9 +31,9 @@ class TestDispositionFichiers(unittest.TestCase):
     def test_valeurs_invalides(self):
         r = self.charger_avec({"disposition_fichiers": "arbre", "largeur_fichiers": 5000})
         self.assertEqual(r["disposition_fichiers"], "onglets")
-        self.assertEqual(r["largeur_fichiers"], parametres.LARGEUR_FICHIERS_MAX)
+        self.assertEqual(r["largeur_fichiers"], parametres.LIMITES["largeur_fichiers"][1])
         r = self.charger_avec({"largeur_fichiers": 10})
-        self.assertEqual(r["largeur_fichiers"], parametres.LARGEUR_FICHIERS_MIN)
+        self.assertEqual(r["largeur_fichiers"], parametres.LIMITES["largeur_fichiers"][0])
 
 
 if __name__ == "__main__":

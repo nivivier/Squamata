@@ -86,8 +86,9 @@ def ecouter(recevoir):
         serveur.close()
         try:  # seulement si c'est encore le nôtre (une autre fenêtre a pu le remplacer)
             with open(chemin_fichier(), encoding="utf-8") as f:
-                if json.load(f).get("jeton") == jeton:
-                    os.remove(chemin_fichier())
+                le_notre = json.load(f).get("jeton") == jeton
+            if le_notre:  # après la fermeture : Windows refuse de supprimer un fichier ouvert
+                os.remove(chemin_fichier())
         except (OSError, ValueError, AttributeError):
             pass
 

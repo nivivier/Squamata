@@ -20,8 +20,8 @@ import subprocess
 import sys
 import tempfile
 import threading
-import webbrowser
 import time
+import webbrowser
 
 import webview
 
@@ -29,13 +29,41 @@ from squamata import (NOM, VERSION, associations, barre_titre_mac, barre_titre_w
                       fichiers, instance_unique, mises_a_jour, parametres)
 from squamata.executeur import Executeur
 
-DOSSIER_UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
-ICONE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ressources", "icone.png")
+ICI = os.path.dirname(os.path.abspath(__file__))
+DOSSIER_UI = os.path.join(ICI, "ui")
+ICONE = os.path.join(ICI, "ressources", "icone.png")
 TYPES_FICHIERS = ("Programmes Python (*.py)", "Tous les fichiers (*.*)")
 INTERVALLE_ENVOI = 0.03        # secondes entre deux envois de sortie à l'interface
 MAX_CARACTERES_PAR_ENVOI = 50000
 TAILLE_MAX_FICHIER = 2 * 1024 * 1024   # octets : bien plus qu'un programme d'élève
 DELAI_RESERVE = 3          # s : voir demarrer()
+
+# Textes de pywebview (menus de macOS, quelques fenêtres) : en français.
+FRANCAIS = {
+    "global.quitConfirmation": "Veux-tu vraiment quitter ?",
+    "global.ok": "OK",
+    "global.quit": "Quitter",
+    "global.cancel": "Annuler",
+    "global.saveFile": "Enregistrer le fichier",
+    "cocoa.menu.about": "À propos de",  # suivi du nom de l'application
+    "cocoa.menu.services": "Services",
+    "cocoa.menu.view": "Présentation",
+    "cocoa.menu.edit": "Édition",
+    "cocoa.menu.hide": "Masquer",
+    "cocoa.menu.hideOthers": "Masquer les autres",
+    "cocoa.menu.showAll": "Tout afficher",
+    "cocoa.menu.quit": "Quitter",
+    "cocoa.menu.fullscreen": "Passer en mode plein écran",
+    "cocoa.menu.cut": "Couper",
+    "cocoa.menu.copy": "Copier",
+    "cocoa.menu.paste": "Coller",
+    "cocoa.menu.selectAll": "Tout sélectionner",
+    "windows.fileFilter.allFiles": "Tous les fichiers",
+    "windows.fileFilter.otherFiles": "Autres types de fichiers",
+    "linux.openFile": "Ouvrir un fichier",
+    "linux.openFiles": "Ouvrir des fichiers",
+    "linux.openFolder": "Ouvrir un dossier",
+}
 
 # Modules dont l'auto-complétion connaît le contenu (après « math. » par exemple).
 MODULES_CONNUS = (
@@ -47,7 +75,7 @@ MODULES_CONNUS = (
 
 # Contenu des modules, calculé à la construction de l'application (voir build.py) :
 # au démarrage, on évite ainsi d'importer turtle, tkinter… (lent depuis un lecteur réseau).
-FICHIER_MODULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules.json")
+FICHIER_MODULES = os.path.join(ICI, "modules.json")
 
 
 def _contenu_modules():
@@ -102,8 +130,8 @@ class Api:
         self._fermeture_autorisee = False
         self._executeur = Executeur()
         self._chemin_execute = None
-        self._dossier_temporaire = None
-        self._fichiers = set()            # fichiers ouverts ou enregistrés (voir _connu)   # créé au premier programme exécuté sans fichier
+        self._dossier_temporaire = None   # créé au premier programme exécuté sans fichier
+        self._fichiers = set()            # fichiers ouverts ou enregistrés (voir _connu)
         self._reglages = parametres.charger()
         self._fichier_initial = fichier_initial
         self._interface_prete = False     # voir ouvrir_depuis_le_systeme
@@ -153,6 +181,7 @@ class Api:
             "fichiers": [self._ouvrir_chemin(c) for c in chemins],
             "barreTitreMac": self._barre_titre_mac,
             "barreTitreWindows": self._barre_titre_windows,
+            "limites": parametres.LIMITES,
         }
 
     def commande_fenetre(self, action):
@@ -207,7 +236,7 @@ class Api:
             webview.FileDialog.OPEN, directory=self._dossier_initial(ref), file_types=TYPES_FICHIERS)
         if not choix:
             return None
-        return self._ouvrir_chemin(choix[0] if isinstance(choix, (list, tuple)) else choix)
+        return self._ouvrir_chemin(_premier(choix))
 
     def _ouvrir_chemin(self, chemin):
         chemin = os.path.abspath(chemin)
@@ -318,7 +347,7 @@ class Api:
             file_types=TYPES_FICHIERS)
         if not choix:
             return None
-        chemin = choix[0] if isinstance(choix, (list, tuple)) else choix
+        chemin = _premier(choix)
         if not chemin.lower().endswith(".py"):
             chemin += ".py"
         resultat = self._ecrire(os.path.abspath(chemin), contenu)
@@ -463,7 +492,6 @@ class Api:
         self._reglages = parametres.charger()
         return self._reglages
 
-
     def quitter(self):
         """Appelée par l'interface quand l'élève a confirmé la fermeture."""
         self._fermeture_autorisee = True
@@ -478,6 +506,11 @@ class Api:
         threading.Thread(target=lambda: self._fenetre.evaluate_js("window.squamata.demanderFermeture()"),
                          daemon=True).start()
         return False
+
+
+def _premier(choix):
+    """Fenêtre Ouvrir / Enregistrer de pywebview : un chemin, ou une liste selon le système."""
+    return choix[0] if isinstance(choix, (list, tuple)) else choix
 
 
 def _dossier_lisible(chemin):
@@ -539,6 +572,47 @@ def _ouvrir_les_documents_mac(api):
     objc.classAddMethods(cocoa.BrowserView.AppDelegate, [
         objc.selector(application_openFiles_, selector=b"application:openFiles:", signature=b"v@:@@"),
     ])
+
+
+def _a_propos_mac(api):
+    """macOS : « À propos de Squamata » (menu de l'application) ouvre la fenêtre « À propos »
+    de la page au lieu du petit panneau standard de macOS.
+
+    pywebview recrée ses menus quand une fenêtre passe au premier plan : on modifie donc
+    la fonction qui crée le menu de l'application, pour que l'entrée soit toujours branchée."""
+    try:
+        import Foundation
+        import objc
+        from webview.platforms import cocoa
+    except Exception:
+        return
+
+    class CibleAPropos(Foundation.NSObject):
+        @objc.typedSelector(b"v@:@")
+        def aPropos_(self, _expediteur):
+            # Dans un autre fil : evaluate_js bloquerait le fil principal, qui affiche la page.
+            if api._fenetre:
+                threading.Thread(target=lambda: api._fenetre.evaluate_js("window.squamata.aPropos()"),
+                                 daemon=True).start()
+
+    cible = CibleAPropos.alloc().init()
+    _GARDER.append(cible)  # le menu ne retient pas sa cible : elle doit rester en vie
+    ancien = cocoa.BrowserView._add_app_menu
+
+    def _add_app_menu(self, menu_principal, *args, **kwargs):
+        ancien(self, menu_principal, *args, **kwargs)
+        try:
+            entree = menu_principal.itemAtIndex_(0).submenu().itemAtIndex_(0)
+            if entree.action() == "orderFrontStandardAboutPanel:":
+                entree.setTarget_(cible)
+                entree.setAction_("aPropos:")
+        except Exception:
+            pass  # pywebview a changé : on garde le panneau standard
+
+    cocoa.BrowserView._add_app_menu = _add_app_menu
+
+
+_GARDER = []
 
 
 def _options_navigateur():
@@ -603,6 +677,7 @@ def lancer(fichier=None):
     if sys.platform == "darwin":
         _cmd_w_pour_les_onglets()
         _ouvrir_les_documents_mac(api)
+        _a_propos_mac(api)
         api._barre_titre_mac = barre_titre_mac.activer(fenetre)
 
     def ecouter_les_depots():
@@ -623,7 +698,8 @@ def lancer(fichier=None):
         arreter_ecoute = instance_unique.ecouter(fichiers_recus)
     clic_droit.activer(fenetre)
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
-    webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, **_options_navigateur())
+    webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, localization=FRANCAIS,
+                  **_options_navigateur())
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans
     # cette sortie immédiate, Python les attendrait indéfiniment et l'application resterait
