@@ -1,4 +1,4 @@
-# Squamata (version web) — réglages pour un hébergement Apache (la plupart des mutualisés).
+# Squama (version web) — réglages pour un hébergement Apache (la plupart des mutualisés).
 
 # Indispensable pour input() et le bouton Arrêter (sinon sw.js prend le relais).
 <IfModule mod_headers.c>

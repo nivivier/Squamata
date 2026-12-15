@@ -212,7 +212,7 @@ def _expliquer_syntaxe(exc, lignes):
     # --- Indentation -----------------------------------------------------
     if isinstance(exc, TabError) or "inconsistent use of tabs" in m:
         return ("Cette ligne mélange des tabulations et des espaces pour le décalage.",
-                "Utilise uniquement des espaces (la touche Tab de Squamata insère 4 espaces). "
+                "Utilise uniquement des espaces (la touche Tab de Squama insère 4 espaces). "
                 "Efface le décalage de la ligne et refais-le.", None)
     if isinstance(exc, IndentationError):
         if "expected an indented block" in m:
@@ -383,7 +383,7 @@ def _module_introuvable(exc, cadre, dossier):
     conseil = _conseil_suggestion(racine, _modules_standards())
     if conseil is None:
         conseil = ("Vérifie l'orthographe du nom. Seuls les modules standards de Python sont "
-                   "disponibles dans Squamata (math, random, turtle, time...).")
+                   "disponibles dans Squama (math, random, turtle, time...).")
     return "Le module « %s » n'existe pas ou n'est pas disponible." % nom, conseil
 
 
@@ -506,10 +506,31 @@ REGLES_TYPE = [
     (r"([\w.<>]+)\(\) got an unexpected keyword argument '(\w+)'",
      lambda r: ("La fonction « %s » n'a pas de paramètre nommé « %s »." % (r.group(1), r.group(2)),
                 "Vérifie l'orthographe du nom du paramètre.")),
-    (r"(\w+) expected at most (\d+) arguments?, got (\d+)",
-     lambda r: ("« %s » accepte au plus %s valeur(s), mais en a reçu %s." % r.groups(),
+    (r"(\w+)(?:\(\))? expected (at most |at least )?(\d+) arguments?, got (\d+)",
+     lambda r: ("« %s » accepte %s%s valeur(s), mais en a reçu %s."
+                % (r.group(1), {"at most ": "au plus ", "at least ": "au moins "}.get(r.group(2), ""),
+                   r.group(3), r.group(4)),
                 "Pour mettre plusieurs choses dans input(), assemble d'abord le texte : "
-                "input(f\"Note de {prenom} ? \")" if r.group(1) == "input" else None)),
+                "input(f\"Note de {prenom} ? \")" if r.group(1) == "input" else
+                "range a besoin d'au moins un nombre : range(5) donne 0, 1, 2, 3, 4 ; "
+                "range(1, 6) donne 1, 2, 3, 4, 5." if r.group(1) == "range" else None)),
+    # Fonctions de Python écrites en C : abs(), len(), round()…
+    (r"([\w.<>]+)\(\) takes (exactly |at most |at least )?(one|\d+) (?:positional )?arguments? \((\d+) given\)",
+     lambda r: ("« %s » accepte %s%s valeur(s), mais en a reçu %s."
+                % (r.group(1), {"exactly ": "", "at most ": "au plus ", "at least ": "au moins "}.get(r.group(2), ""),
+                   "1" if r.group(3) == "one" else r.group(3), r.group(4)),
+                "Vérifie les valeurs données entre les parenthèses.")),
+    (r"([\w.<>]+)\(\) missing required argument '(\w+)'",
+     lambda r: ("Il manque une valeur pour appeler « %s » (le paramètre « %s »)." % r.groups(),
+                "Ajoute la valeur manquante entre les parenthèses.")),
+    (r"([\w.<>]+)\(\) must have at least (two|\d+) arguments",
+     lambda r: ("« %s » a besoin d'au moins %s valeurs entre les parenthèses."
+                % (r.group(1), "2" if r.group(2) == "two" else r.group(2)),
+                "Par exemple : map(int, liste) applique int à chaque élément de la liste."
+                if r.group(1) == "map" else None)),
+    (r"expected str, bytes or os.PathLike object, not (\w+)",
+     lambda r: ("Python attendait un nom de fichier (un texte), mais a reçu %s." % nom_type(r.group(1)),
+                "Écris le nom du fichier entre guillemets, par exemple open(\"donnees.txt\").")),
     (r"(?:list|tuple|string|str) indices must be integers(?: or slices)?, not '?(\w+)'?",
      lambda r: ("Entre les crochets, il faut un nombre entier, pas %s." % nom_type(r.group(1)),
                 _conseil_input(["str", "int"]) if r.group(1) == "str" else
@@ -800,20 +821,35 @@ def _cadre_eleve(exc, dossier):
             choix = tb
         tb = tb.tb_next
     if choix is None:
-        return None, None, None
-    return choix.tb_frame, choix.tb_lineno, choix.tb_frame.f_code.co_filename
+        return None, None, None, None
+    return choix.tb_frame, choix.tb_lineno, choix.tb_frame.f_code.co_filename, _colonnes(choix)
+
+
+def _colonnes(tb):
+    """Colonnes (début, fin), comptées depuis 0, de l'instruction qui a échoué sur sa ligne,
+    ou None si Python ne les connaît pas (ou si l'instruction déborde sur plusieurs lignes)."""
+    try:
+        positions = list(tb.tb_frame.f_code.co_positions())
+        debut_l, fin_l, debut, fin = positions[tb.tb_lasti // 2]
+    except (AttributeError, IndexError, ValueError, TypeError):
+        return None
+    if debut_l != tb.tb_lineno or fin_l != debut_l or debut is None or fin is None or fin <= debut:
+        return None
+    return debut, fin
 
 
 def expliquer(exc, fichier_principal):
     """Décrit une erreur en français.
 
     Renvoie un dictionnaire : type (nom Python de l'erreur, ex. SyntaxError),
-    categorie, fichier, ligne, code, fonction, explication, conseil,
+    categorie, fichier, ligne, code, colonnes (début et fin de la partie fautive
+    de la ligne, ou None), fonction, explication, conseil,
     original (le message Python d'origine).
     """
     fichier_principal = os.path.abspath(fichier_principal)
     dossier = os.path.dirname(fichier_principal)
     fonction = None
+    colonnes = None
 
     if isinstance(exc, SyntaxError):
         fichier = os.path.abspath(exc.filename) if exc.filename else fichier_principal
@@ -829,8 +865,14 @@ def expliquer(exc, fichier_principal):
         else:
             code = exc.text or ""
         original = "%s: %s" % (type(exc).__name__, exc.msg)
+        # Colonnes données par Python (comptées depuis 1), seulement si elles portent sur cette ligne.
+        if ligne == exc.lineno and exc.offset:
+            fin = getattr(exc, "end_offset", None)
+            if not fin or getattr(exc, "end_lineno", ligne) != ligne or fin <= exc.offset:
+                fin = exc.offset + 1
+            colonnes = (exc.offset - 1, fin - 1)
     else:
-        cadre, ligne, fichier = _cadre_eleve(exc, dossier)
+        cadre, ligne, fichier, colonnes = _cadre_eleve(exc, dossier)
         code = linecache.getline(fichier, ligne) if fichier else ""
         if cadre is not None and cadre.f_code.co_name not in ("<module>",):
             fonction = cadre.f_code.co_name
@@ -841,12 +883,21 @@ def expliquer(exc, fichier_principal):
                 break
         original = "%s: %s" % (type(exc).__name__, exc) if str(exc) else type(exc).__name__
 
+    code = (code or "").strip("\n").rstrip()
+    if colonnes and not isinstance(exc, SyntaxError):
+        # Dans la pile d'appels, Python compte les colonnes en octets (UTF-8) : on les ramène en caractères.
+        octets = code.encode("utf-8")
+        colonnes = tuple(len(octets[:c].decode("utf-8", "ignore")) for c in colonnes)
+    if colonnes and colonnes[0] >= len(code):
+        colonnes = None
+
     return {
         "type": type(exc).__name__,
         "categorie": _categorie(exc),
         "fichier": fichier,
         "ligne": ligne,
-        "code": (code or "").strip("\n").rstrip(),
+        "code": code,
+        "colonnes": list(colonnes) if colonnes else None,
         "fonction": fonction,
         "explication": explication,
         "conseil": conseil,

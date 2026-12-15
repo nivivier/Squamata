@@ -7,7 +7,7 @@ import threading
 import unittest
 from unittest import mock
 
-from squamata import interface
+from squama import interface
 
 
 class FausseFenetre:
@@ -55,8 +55,8 @@ class TestOuvertureDepuisLeSysteme(unittest.TestCase):
         self.api._fichiers_deposes({"dataTransfer": {"files": [{"name": "b.py", "pywebviewFullPath": b}]}})
         self.assertTrue(self.api._fenetre.recu.wait(2))
         script = self.api._fenetre.scripts[0]
-        self.assertTrue(script.startswith("window.squamata.ouvrirFichiers("))
-        envoyes = json.loads(script[len("window.squamata.ouvrirFichiers("):-1])
+        self.assertTrue(script.startswith("window.squama.ouvrirFichiers("))
+        envoyes = json.loads(script[len("window.squama.ouvrirFichiers("):-1])
         self.assertEqual([(f["nom"], f["contenu"]) for f in envoyes], [("b.py", "x = 2\n")])
 
     def test_depot_sans_chemin_ignore(self):
@@ -64,6 +64,24 @@ class TestOuvertureDepuisLeSysteme(unittest.TestCase):
         self.api._fichiers_deposes({"dataTransfer": {"files": [{"name": "c.py"}]}})
         self.api._fichiers_deposes({})
         self.assertFalse(self.api._fenetre.recu.wait(0.3))
+
+
+
+
+class TestLectureFichier(unittest.TestCase):
+    def lire(self, nom, brut):
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = os.path.join(dossier, nom)
+            with open(chemin, "wb") as f:
+                f.write(brut)
+            return interface._lire_fichier(chemin)
+
+    def test_programme_tabulations_en_espaces(self):
+        self.assertEqual(self.lire("prog.py", b"if x:\r\n\tprint(x)\r\n"), "if x:\n    print(x)\n")
+
+    def test_donnees_gardent_leurs_tabulations(self):
+        self.assertEqual(self.lire("notes.tsv", b"nom\tnote\r\nLea\t5\r\n"), "nom\tnote\nLea\t5\n")
+        self.assertEqual(self.lire("notes.txt", b"a\tb"), "a\tb")
 
 
 if __name__ == "__main__":

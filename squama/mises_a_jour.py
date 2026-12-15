@@ -1,4 +1,4 @@
-"""Une version plus récente de Squamata existe-t-elle ?
+"""Une version plus récente de Squama existe-t-elle ?
 
 On lit un tout petit fichier, version.json, publié avec la version web à chaque release
 (outils/construire_web.py). Surtout pas l'API GitHub : 60 demandes par heure et par adresse,
@@ -18,6 +18,7 @@ import urllib.request
 
 URL_VERSION = "https://nvivier.com/squamata/version.json"
 PAGE_TELECHARGEMENT = "https://github.com/nivivier/Squamata/releases/latest"
+PAGE_PROJET = "https://github.com/nivivier/Squamata"  # « Code source sur GitHub »
 DELAI = 5  # secondes
 
 
@@ -46,7 +47,7 @@ def lire_derniere_version():
 
 
 def _telecharger():
-    requete = urllib.request.Request(URL_VERSION, headers={"User-Agent": "Squamata", "Cache-Control": "no-cache"})
+    requete = urllib.request.Request(URL_VERSION, headers={"User-Agent": "Squama", "Cache-Control": "no-cache"})
     try:
         with urllib.request.urlopen(requete, timeout=DELAI) as reponse:
             return reponse.read(10_000).decode("utf-8")

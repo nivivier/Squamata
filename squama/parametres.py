@@ -1,16 +1,19 @@
-"""Réglages de Squamata, enregistrés dans un petit fichier JSON.
+"""Réglages de Squama, enregistrés dans un petit fichier JSON.
 
 Emplacement :
-  - Windows : %APPDATA%\\Squamata\\parametres.json
-  - macOS   : ~/Library/Application Support/Squamata/parametres.json
-  - Linux   : ~/.config/squamata/parametres.json
+  - Windows : %APPDATA%\\Squama\\parametres.json
+  - macOS   : ~/Library/Application Support/Squama/parametres.json
+  - Linux   : ~/.config/squama/parametres.json
+
+L'application s'appelait Squamata : son ancien dossier est recopié au premier lancement.
 """
 
 import json
 import os
+import shutil
 import sys
 
-from squamata import fichiers
+from squama import fichiers
 
 DEFAUTS = {
     "taille_police": 14,
@@ -18,7 +21,7 @@ DEFAUTS = {
     "proportion_console": 0.35,  # part de la fenêtre occupée par la console
     "disposition_fichiers": "onglets",  # "onglets" (en haut de l'éditeur) ou "colonne" (à gauche)
     "largeur_fichiers": 170,  # largeur de la colonne des fichiers, en pixels
-    "theme": "auto",  # "auto" (comme le système), "clair", "sombre", "fantaisie" ou "squamata"
+    "theme": "auto",  # "auto" (comme le système), "clair", "sombre", "fantaisie" ou "squama"
     "dernier_dossier": "",
     "verifier_mises_a_jour": True,  # une fois par jour, voir mises_a_jour.py
     "date_verification": "",  # jour de la dernière vérification réussie (AAAA-MM-JJ)
@@ -30,9 +33,13 @@ DEFAUTS = {
 CHOIX = {
     "position_console": ("bas", "droite"),
     "disposition_fichiers": ("onglets", "colonne"),
-    "theme": ("auto", "clair", "sombre", "fantaisie", "squamata"),
+    "theme": ("auto", "clair", "sombre", "fantaisie", "squama"),
     "verifier_mises_a_jour": (True, False),
 }
+# Taille maximale d'un fichier ouvert (octets) : bien plus qu'un programme d'élève.
+# Seule source : la version web la reçoit aussi (infos-python.json).
+TAILLE_MAX_FICHIER = 2 * 1024 * 1024
+
 LIMITES = {  # (minimum, maximum)
     "taille_police": (8, 40),
     "proportion_console": (0.15, 0.85),
@@ -40,14 +47,26 @@ LIMITES = {  # (minimum, maximum)
 }
 
 
-def dossier_config():
+def dossier_config(nom="Squama"):
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or os.path.expanduser("~")
-        return os.path.join(base, "Squamata")
+        return os.path.join(base, nom)
     if sys.platform == "darwin":
-        return os.path.expanduser("~/Library/Application Support/Squamata")
+        return os.path.expanduser("~/Library/Application Support/" + nom)
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "squamata")
+    return os.path.join(base, nom.lower())
+
+
+def reprendre_ancien_dossier():
+    """Recopie les réglages et les fichiers récents de Squamata (ancien nom), une seule fois.
+    L'ancien dossier reste en place : une ancienne version installée peut encore s'en servir."""
+    nouveau, ancien = dossier_config(), dossier_config("Squamata")
+    if os.path.isdir(nouveau) or not os.path.isdir(ancien):
+        return
+    try:
+        shutil.copytree(ancien, nouveau)
+    except OSError:
+        pass
 
 
 def chemin_fichier():
@@ -69,6 +88,8 @@ def charger():
                 valeur = float(valeur)
             if isinstance(valeur, type(defaut)):
                 reglages[cle] = valeur
+    if reglages["theme"] == "squamata":  # thème renommé avec l'application
+        reglages["theme"] = "squama"
     for cle, valeurs in CHOIX.items():
         if reglages[cle] not in valeurs:
             reglages[cle] = DEFAUTS[cle]

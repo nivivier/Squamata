@@ -1,9 +1,9 @@
 {
-  "name": "squamata-interface",
+  "name": "squama-interface",
   "private": true,
-  "description": "Empaquetage de CodeMirror pour Squamata. Seulement utile pour mettre à jour CodeMirror : le résultat (squamata/ui/vendor/codemirror.js) est déjà dans le dépôt.",
+  "description": "Empaquetage de CodeMirror pour Squama. Seulement utile pour mettre à jour CodeMirror : le résultat (squama/ui/vendor/codemirror.js) est déjà dans le dépôt.",
   "scripts": {
-    "build": "esbuild entree.js --bundle --minify --format=iife --global-name=CM --outfile=../squamata/ui/vendor/codemirror.js"
+    "build": "esbuild entree.js --bundle --minify --format=iife --global-name=CM --outfile=../squama/ui/vendor/codemirror.js"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

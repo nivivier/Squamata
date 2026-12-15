@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 
-from squamata.execution_eleve import MARQUEUR
+from squama.execution_eleve import MARQUEUR
 
 # Taille maximale de la file d'attente (en morceaux de 8 Ko). Quand elle est
 # pleine, le programme de l'élève attend que la console ait tout affiché :
@@ -24,7 +24,7 @@ TAILLE_FILE = 100
 
 
 def _commande(*arguments):
-    """Commande qui relance Squamata dans un mode d'exécution (voir main.py)."""
+    """Commande qui relance Squama dans un mode d'exécution (voir main.py)."""
     if getattr(sys, "frozen", False):  # application compilée (PyInstaller)
         return [sys.executable, *arguments]
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

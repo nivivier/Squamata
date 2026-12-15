@@ -1,4 +1,4 @@
-// Tout ce que l'interface de Squamata utilise de CodeMirror, exposé dans window.CM.
+// Tout ce que l'interface de Squama utilise de CodeMirror, exposé dans window.CM.
 export { EditorState, Compartment, StateEffect, StateField, Prec } from "@codemirror/state";
 export {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,

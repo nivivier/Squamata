@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest import mock
 
-from squamata import instance_unique, parametres
+from squama import instance_unique, parametres
 
 
 class TestInstanceUnique(unittest.TestCase):
@@ -49,7 +49,7 @@ class TestInstanceUnique(unittest.TestCase):
             arreter()
 
     def test_fichier_perime(self):
-        # Squamata s'est arrêté brutalement : le fichier reste, mais personne n'écoute.
+        # Squama s'est arrêté brutalement : le fichier reste, mais personne n'écoute.
         os.makedirs(parametres.dossier_config(), exist_ok=True)
         with open(instance_unique.chemin_fichier(), "w", encoding="utf-8") as f:
             f.write('{"port": 1, "jeton": "x"}')

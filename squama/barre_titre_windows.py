@@ -36,7 +36,7 @@ def activer(fenetre, api):
             try:
                 sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
             except Exception as e:  # WebView2 trop ancien : la fenêtre ne pourra pas être déplacée
-                print("Squamata : barre de titre intégrée indisponible :", e, file=sys.stderr)
+                print("Squama : barre de titre intégrée indisponible :", e, file=sys.stderr)
         ancien(self, sender, args)
 
     edgechromium.EdgeChrome.on_webview_ready = on_webview_ready
@@ -49,7 +49,7 @@ def activer(fenetre, api):
             formulaire = fenetre.native
             formulaire.Invoke(Action(lambda: _retirer_barre_titre(formulaire.Handle.ToInt64())))
         except Exception as e:
-            print("Squamata : barre de titre Windows conservée :", e, file=sys.stderr)
+            print("Squama : barre de titre Windows conservée :", e, file=sys.stderr)
 
     fenetre.events.shown += retirer
 

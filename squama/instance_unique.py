@@ -1,7 +1,7 @@
-"""Une seule fenêtre Squamata (Windows et Linux).
+"""Une seule fenêtre Squama (Windows et Linux).
 
-Sous Windows et Linux, un double-clic sur un fichier .py lance un nouveau Squamata avec le
-fichier en argument. Si Squamata est déjà ouvert, ce nouveau lancement passe le fichier à
+Sous Windows et Linux, un double-clic sur un fichier .py lance un nouveau Squama avec le
+fichier en argument. Si Squama est déjà ouvert, ce nouveau lancement passe le fichier à
 la fenêtre ouverte, qui l'ajoute dans un onglet, puis s'arrête sans ouvrir de fenêtre.
 (macOS n'en a pas besoin : le Finder envoie le fichier à l'application déjà lancée.)
 

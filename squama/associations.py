@@ -1,22 +1,22 @@
-"""Windows : icône des fichiers .py ouverts avec Squamata.
+"""Windows : icône des fichiers .py ouverts avec Squama.
 
-Quand on choisit « Toujours ouvrir avec Squamata », Windows donne aux fichiers
+Quand on choisit « Toujours ouvrir avec Squama », Windows donne aux fichiers
 .py l'icône de l'application. On lui indique ici une icône de fichier (une
-feuille avec le logo dedans) : squamata/ressources/fichier.ico.
+feuille avec le logo dedans) : squama/ressources/fichier.ico.
 
 Tout est écrit pour l'utilisateur seulement (HKEY_CURRENT_USER) : pas besoin de
-droits d'administrateur. Squamata apparaît aussi dans « Ouvrir avec » pour les .py.
+droits d'administrateur. Squama apparaît aussi dans « Ouvrir avec » pour les .py.
 Windows ne permet pas à un programme de se choisir lui-même comme application par
 défaut : c'est toujours l'élève (ou l'enseignant) qui fait ce choix.
 
-Seulement pour l'application construite (Squamata.exe), pas pour « python main.py ».
+Seulement pour l'application construite (Squama.exe), pas pour « python main.py ».
 """
 
 import os
 import sys
 
-TYPE = "Squamata.fichier"   # identifiant du type de fichier pour Windows
-EXE = "Squamata.exe"
+TYPE = "Squama.fichier"   # identifiant du type de fichier pour Windows
+EXE = "Squama.exe"
 
 
 def enregistrer():
@@ -37,14 +37,14 @@ def _enregistrer():
         return
     commande = '"%s" "%%1"' % exe
     cles = {
-        # Type de fichier « Programme Python (Squamata) » avec son icône.
+        # Type de fichier « Programme Python (Squama) » avec son icône.
         r"Software\Classes\%s" % TYPE: {"": "Programme Python"},
         r"Software\Classes\%s\DefaultIcon" % TYPE: {"": icone},
         r"Software\Classes\%s\shell\open\command" % TYPE: {"": commande},
         # Proposé dans « Ouvrir avec » pour les .py.
         r"Software\Classes\.py\OpenWithProgids": {TYPE: ""},
-        # Si l'on a choisi Squamata.exe en le cherchant sur le disque, Windows passe par ici.
-        r"Software\Classes\Applications\%s" % EXE: {"FriendlyAppName": "Squamata"},
+        # Si l'on a choisi Squama.exe en le cherchant sur le disque, Windows passe par ici.
+        r"Software\Classes\Applications\%s" % EXE: {"FriendlyAppName": "Squama"},
         r"Software\Classes\Applications\%s\DefaultIcon" % EXE: {"": icone},
         r"Software\Classes\Applications\%s\SupportedTypes" % EXE: {".py": ""},
         r"Software\Classes\Applications\%s\shell\open\command" % EXE: {"": commande},

@@ -1,4 +1,4 @@
-/* Squamata (version web) — remplace la partie Python de l'application.
+/* Squama (version web) — remplace la partie Python de l'application.
  *
  * L'interface (ui/app.js) est la même que dans l'application : elle appelle
  * `pywebview.api.nom_methode(...)`. Ici, ces méthodes sont écrites en JavaScript :
@@ -15,11 +15,10 @@
 (function () {
   const INFOS_URL = "infos-python.json";
   const DOSSIER_ELEVE = "/home/pyodide/eleve/";
-  const CLE_REGLAGES = "squamata.reglages";
-  const CLE_BROUILLON = "squamata.brouillon";
-  const CLE_MISE_A_JOUR = "squamata.mise_a_jour";  // {date, derniere} : une vérification par jour
+  const CLE_REGLAGES = "squama.reglages";
+  const CLE_BROUILLON = "squama.brouillon";
+  const CLE_MISE_A_JOUR = "squama.mise_a_jour";  // {date, derniere} : une vérification par jour
   const DELAI_ARRET_FORCE = 1500; // ms avant de couper le worker si Python ne s'arrête pas
-  const TAILLE_MAX_FICHIER = 2 * 1024 * 1024; // octets : bien plus qu'un programme d'élève
 
   const partageOk = typeof SharedArrayBuffer !== "undefined" && self.crossOriginIsolated;
   let regles = null;    // défauts, choix et bornes des réglages (parametres.py, via infos-python.json)
@@ -38,8 +37,8 @@
     try {
       await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready; // actif : il s'appliquera après le rechargement
-      if (!navigator.serviceWorker.controller && !sessionStorage.getItem("squamata.recharge")) {
-        sessionStorage.setItem("squamata.recharge", "1");
+      if (!navigator.serviceWorker.controller && !sessionStorage.getItem("squama.recharge")) {
+        sessionStorage.setItem("squama.recharge", "1");
         location.reload();
         return false;
       }
@@ -79,7 +78,7 @@
   }
 
   function envoyerALInterface(evenements) {
-    window.squamata.recevoir(evenements);
+    window.squama.recevoir(evenements);
   }
 
   function texteEtat(texte) {
@@ -96,13 +95,13 @@
   function messageEchec() {
     return "Python n'a pas pu démarrer dans le navigateur : " + erreurChargement + ".\n"
       + "Recharge la page. Si le problème continue, le site est peut-être mal installé "
-      + "(voir « Version web » dans le README de Squamata).\n";
+      + "(voir « Version web » dans le README de Squama).\n";
   }
 
   // Une erreur au chargement arrive souvent avant le premier clic sur Exécuter :
   // on la garde pour l'afficher à ce moment-là au lieu d'attendre indéfiniment.
   function echec(message) {
-    console.error("Squamata :", message);
+    console.error("Squama :", message);
     if (!pret) erreurChargement = message;
     if (enCours) {
       enAttente = null;
@@ -135,7 +134,7 @@
     } else if (m.type === "sansSaisie") {
       if (m.numero !== numero) return;
       envoyerALInterface([["texte",
-        "\n[input() ne peut pas fonctionner ici : le site n'est pas réglé pour (fichier .htaccess de Squamata) "
+        "\n[input() ne peut pas fonctionner ici : le site n'est pas réglé pour (fichier .htaccess de Squama) "
         + "ou le navigateur est trop ancien. Le programme s'arrête.]\n"]]);
     } else if (m.type === "fin") {
       occupe = false;
@@ -170,8 +169,10 @@
   }
 
   /* ---------------- Fichiers ---------------- */
-  function nettoyer(texte) {
-    return texte.replace(/^﻿/, "").replace(/\r\n?/g, "\n").replace(/\t/g, "    ");
+  /* Comme _lire_fichier (interface.py) : tabulations → 4 espaces dans un programme seulement. */
+  function nettoyer(texte, nomFichier) {
+    texte = texte.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+    return /\.py$/i.test(nomFichier) ? texte.replace(/\t/g, "    ") : texte;
   }
 
   function avecExtension(n) {
@@ -210,9 +211,22 @@
 
   /* ---------------- Réglages et brouillon ---------------- */
   function lireReglages() {
+    reprendreAnciennesCles();
     let lus = {};
     try { lus = JSON.parse(localStorage.getItem(CLE_REGLAGES) || "{}") || {}; } catch (e) { /* illisible */ }
+    if (lus.theme === "squamata") lus.theme = "squama";  // thème renommé avec l'application
     return valider(lus);
+  }
+
+  /* L'application s'appelait Squamata : ses réglages, son brouillon… sont repris une fois. */
+  function reprendreAnciennesCles() {
+    try {
+      for (const cle of [CLE_REGLAGES, CLE_BROUILLON, CLE_MISE_A_JOUR]) {
+        const ancienne = cle.replace(/^squama\./, "squamata.");
+        const valeur = localStorage.getItem(ancienne);
+        if (valeur !== null && localStorage.getItem(cle) === null) localStorage.setItem(cle, valeur);
+      }
+    } catch (e) { /* stockage interdit : rien à reprendre */ }
   }
 
   /* Mêmes règles que parametres.charger() : une valeur invalide reprend sa valeur par défaut. */
@@ -234,7 +248,7 @@
   // Le travail en cours (tous les onglets) est gardé dans le navigateur :
   // un rechargement de page ne le perd pas.
   function sauverBrouillon() {
-    const lire = window.squamata && window.squamata.etatOnglets;
+    const lire = window.squama && window.squama.etatOnglets;
     if (!lire) return;
     const etat = lire();
     const vide = etat.onglets.length === 1 && !etat.onglets[0].contenu && !etat.onglets[0].aUnFichier;
@@ -323,7 +337,7 @@
     },
 
     signaler_modification(modifie, titre) {
-      if (titre) document.title = titre + " — Squamata";
+      if (titre) document.title = titre + " — Squama";
     },
 
     async ouvrir() {
@@ -341,10 +355,12 @@
         return { erreur: "Impossible d'ouvrir le fichier : " + e.message };
       }
       if (!fichier) return null;
-      if (fichier.size > TAILLE_MAX_FICHIER) {
-        return { erreur: "« " + fichier.name + " » est trop gros pour être un programme Python (plus de 2 Mo)." };
+      const max = infosSite.tailleMaxFichier;  // parametres.py, via infos-python.json
+      if (fichier.size > max) {
+        return { erreur: "« " + fichier.name + " » est trop gros pour être un programme Python (plus de "
+          + Math.floor(max / 2 ** 20) + " Mo)." };
       }
-      return { nom: fichier.name, contenu: nettoyer(await fichier.text()), ref };
+      return { nom: fichier.name, contenu: nettoyer(await fichier.text(), fichier.name), ref };
     },
 
     async enregistrer(ref, contenu) {
@@ -361,8 +377,8 @@
 
     async enregistrer_sous(ref, contenu) {
       const ancien = ref && poignees.get(ref);
-      const nomActuel = window.squamata && window.squamata.etatOnglets
-        ? (window.squamata.etatOnglets().onglets.find((o) => o.ref === ref) || {}).nom : null;
+      const nomActuel = window.squama && window.squama.etatOnglets
+        ? (window.squama.etatOnglets().onglets.find((o) => o.ref === ref) || {}).nom : null;
       const propose = ancien ? ancien.name
         : nomActuel && nomActuel !== "sans titre" ? avecExtension(nomActuel) : "mon_programme.py";
       let resultat;
@@ -393,7 +409,7 @@
       nomExecute = nomPourPython(nom);
       refsExecutees = {};
       const autres = {};
-      const etat = window.squamata && window.squamata.etatOnglets ? window.squamata.etatOnglets() : { onglets: [] };
+      const etat = window.squama && window.squama.etatOnglets ? window.squama.etatOnglets() : { onglets: [] };
       for (const o of etat.onglets) {
         if (o.nom === nom || !/^[^/\\]+\.[^/\\.]+$/.test(o.nom) || o.nom === nomExecute) continue;
         autres[o.nom] = o.contenu;
@@ -463,7 +479,7 @@
         } catch (e) { /* pas de réseau, site injoignable : on réessaiera au prochain chargement */ }
       }
       const derniere = verifier && numeroVersion(memo.derniere) ? memo.derniere : null;
-      return { actuelle: infosSite.version, derniere, plusRecente: plusRecente(derniere, infosSite.version), verifier };
+      return { actuelle: infosSite.version, derniere, plusRecente: plusRecente(derniere, infosSite.version) };
     },
 
     changer_reglages(changements) {

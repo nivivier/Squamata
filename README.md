@@ -1,4 +1,4 @@
-# Squamata
+# Squama
 
 Un éditeur Python **simple**, **léger** et **en français**, pour apprendre à programmer dans l’enseignement secondaire.
 
@@ -17,30 +17,30 @@ L'interface est une page web (HTML/CSS/JS) affichée par le moteur web du systè
 L'éditeur de code est [CodeMirror 6](https://codemirror.net/). Elle s'adapte à chaque système
 (police, couleur d'accent, arrondis) et suit le mode sombre du système.
 
-## Utiliser Squamata (élèves)
+## Utiliser Squama (élèves)
 
 Télécharger la dernière version pour son système :
 
 | Système | Téléchargement |
 |---|---|
-| Windows 10 / 11 | [Squamata-windows.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-windows.zip) |
-| macOS | [Squamata-macos.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-macos.zip) |
-| Linux | [Squamata-linux.tar.gz](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-linux.tar.gz) |
-| Site web (à héberger) | [Squamata-web.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squamata-web.zip) — voir « Version web » plus bas |
+| Windows 10 / 11 | [Squama-windows.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-windows.zip) |
+| macOS | [Squama-macos.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-macos.zip) |
+| Linux | [Squama-linux.tar.gz](https://github.com/nivivier/Squamata/releases/latest/download/Squama-linux.tar.gz) |
+| Site web (à héberger) | [Squama-web.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-web.zip) — voir « Version web » plus bas |
 
 Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/Squamata/releases).
 Décompresser l'archive, puis :
 
-- **Windows** (10 ou 11, avec WebView2, déjà présent sur ces versions) : ouvrir le dossier `Squamata` et lancer `Squamata.exe`.
+- **Windows** (10 ou 11, avec WebView2, déjà présent sur ces versions) : ouvrir le dossier `Squama` et lancer `Squama.exe`.
   Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur *Informations complémentaires* puis *Exécuter quand même*.
-  Sur un lecteur réseau, garder le fichier `Squamata.exe.config` à côté de `Squamata.exe` : sans lui,
+  Sur un lecteur réseau, garder le fichier `Squama.exe.config` à côté de `Squama.exe` : sans lui,
   Windows refuse de charger une partie de l'application (« Failed to resolve Python.Runtime.Loader.Initialize »).
   Si l'erreur persiste, débloquer le zip avant de l'extraire (clic droit > *Propriétés* > *Débloquer*).
-  Depuis un lecteur réseau, Squamata s'ouvre plus lentement (chaque fichier passe par le réseau et
+  Depuis un lecteur réseau, Squama s'ouvre plus lentement (chaque fichier passe par le réseau et
   l'antivirus) : quand c'est possible, copier le dossier sur le disque de l'ordinateur.
-- **macOS** : glisser `Squamata.app` dans Applications. Au premier lancement, faire *clic droit > Ouvrir*
+- **macOS** : glisser `Squama.app` dans Applications. Au premier lancement, faire *clic droit > Ouvrir*
   (ou *Réglages Système > Confidentialité et sécurité > Ouvrir quand même*).
-- **Linux** : lancer `Squamata/Squamata`. Le paquet WebKitGTK doit être installé
+- **Linux** : lancer `Squama/Squama`. Le paquet WebKitGTK doit être installé
   (`gir1.2-webkit2-4.1` sur Debian/Ubuntu ; il l'est déjà sur la plupart des bureaux GNOME).
 
 Ces avertissements viennent de l'absence de signature numérique payante. Ils n'apparaissent qu'une fois.
@@ -51,9 +51,9 @@ La même interface, dans le navigateur : Python tourne sur l'ordinateur de l'él
 [Pyodide](https://pyodide.org/) (Python compilé pour le web). Le serveur ne fait que livrer
 des fichiers : un **hébergement mutualisé** suffit, sans PHP ni base de données.
 
-**Installer sur un hébergement** : décompresser `Squamata-web.zip` et envoyer tout son contenu
+**Installer sur un hébergement** : décompresser `Squama-web.zip` et envoyer tout son contenu
 (y compris le fichier caché `.htaccess`) dans un dossier du site, par FTP par exemple.
-L'adresse du dossier ouvre directement Squamata.
+L'adresse du dossier ouvre directement Squama.
 
 - Le fichier `.htaccess` (serveurs Apache, le cas de la plupart des mutualisés) ajoute deux
   en-têtes indispensables à `input()` et au bouton Arrêter. Sur un autre serveur, il faut ajouter
@@ -85,33 +85,33 @@ python3 -m venv .venv
 ```
 
 Version web : `.venv/bin/python outils/construire_web.py --servir` construit `dist/web/` et l'ouvre sur
-http://localhost:8766 (sans `--servir`, produit seulement `dist/web/` et `dist/Squamata-web.zip`).
+http://localhost:8766 (sans `--servir`, produit seulement `dist/web/` et `dist/Squama-web.zip`).
 
 `outils/apercu.py` remplace Python par une fausse API : pratique pour retoucher le style sans relancer l'application.
-Avec `SQUAMATA_DEBUG=1`, l'application ouvre les outils de développement du moteur web.
+Avec `SQUAMA_DEBUG=1`, l'application ouvre les outils de développement du moteur web.
 
 ### Organisation du code
 
 | Fichier | Rôle |
 |---|---|
 | `main.py` | Point d'entrée (éditeur, ou exécution d'un programme élève avec `--executer`) |
-| `squamata/interface.py` | Fenêtre pywebview et pont Python ↔ interface (fichiers, exécution, réglages) |
-| `squamata/ui/index.html` | Structure de l'interface |
-| `squamata/ui/style.css` | Apparence : couleurs des thèmes, adaptations Windows / macOS / Linux |
-| `squamata/ui/app.js` | Logique de l'interface : éditeur, console, complétion, raccourcis |
-| `squamata/ui/vendor/` | CodeMirror empaqueté et police JetBrains Mono (ne pas modifier à la main) |
-| `squamata/executeur.py` | Lance et arrête le programme élève dans un processus séparé |
-| `squamata/execution_eleve.py` | Code qui tourne dans ce processus séparé |
-| `squamata/erreurs.py` | **Traduction des erreurs en français** |
-| `squamata/parametres.py` | Lecture et écriture des réglages |
-| `squamata/ressources/` | Icônes de l'application (.icns, .ico, .png), générées par `outils/icones.py` |
+| `squama/interface.py` | Fenêtre pywebview et pont Python ↔ interface (fichiers, exécution, réglages) |
+| `squama/ui/index.html` | Structure de l'interface |
+| `squama/ui/style.css` | Apparence : couleurs des thèmes, adaptations Windows / macOS / Linux |
+| `squama/ui/app.js` | Logique de l'interface : éditeur, console, complétion, raccourcis |
+| `squama/ui/vendor/` | CodeMirror empaqueté et police JetBrains Mono (ne pas modifier à la main) |
+| `squama/executeur.py` | Lance et arrête le programme élève dans un processus séparé |
+| `squama/execution_eleve.py` | Code qui tourne dans ce processus séparé |
+| `squama/erreurs.py` | **Traduction des erreurs en français** |
+| `squama/parametres.py` | Lecture et écriture des réglages |
+| `squama/ressources/` | Icônes de l'application (.icns, .ico, .png), générées par `outils/icones.py` |
 | `web/` | Version web : `api-web.js` (remplace `interface.py`), `worker.js` et `execution_web.py` (exécution avec Pyodide), `sw.js`, `.htaccess` |
 | `outils/construire_web.py` | Assemble la version web dans `dist/web/` (télécharge et vérifie Pyodide) |
 | `interface_src/` | Sert uniquement à mettre à jour CodeMirror (`npm install && npm run build`) |
 
 ### Améliorer un message d'erreur
 
-Tout se trouve dans `squamata/erreurs.py` :
+Tout se trouve dans `squama/erreurs.py` :
 
 - erreurs de syntaxe : fonction `_expliquer_syntaxe()` ;
 - `TypeError` et `ValueError` : listes `REGLES_TYPE` et `REGLES_VALEUR` (une expression régulière sur le message anglais de Python donne une explication et un conseil) ;
@@ -139,8 +139,8 @@ Le dessin est dans `outils/icones.py`. Après modification :
 .venv/bin/python outils/icones.py
 ```
 
-Sur macOS, le script produit les trois formats. Sur les autres systèmes, il ne régénère pas `icone.icns`. Pense aussi à mettre à jour le petit logo de `squamata/ui/index.html`.
+Sur macOS, le script produit les trois formats. Sur les autres systèmes, il ne régénère pas `icone.icns`. Pense aussi à mettre à jour le petit logo de `squama/ui/index.html`.
 
 ### Ajouter un module externe (ex. pygame)
 
-Toute la bibliothèque standard est incluse. Pour un module externe, il suffit de l'installer (`pip install pygame`), puis de l'ajouter à `MODULES_SUPPLEMENTAIRES` dans `build.py`. Il faut aussi l'ajouter à `MODULES_CONNUS` dans `squamata/interface.py` pour la complétion, et mettre à jour le conseil de `_module_introuvable` dans `erreurs.py`.
+Toute la bibliothèque standard est incluse. Pour un module externe, il suffit de l'installer (`pip install pygame`), puis de l'ajouter à `MODULES_SUPPLEMENTAIRES` dans `build.py`. Il faut aussi l'ajouter à `MODULES_CONNUS` dans `squama/interface.py` pour la complétion, et mettre à jour le conseil de `_module_introuvable` dans `erreurs.py`.

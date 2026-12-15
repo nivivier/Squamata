@@ -61,7 +61,7 @@ def activer(fenetre):
             pass
         # Une barre d'outils système vide, style « unifié » : la barre de titre prend la hauteur de
         # notre barre d'outils (52 px) et macOS y centre lui-même les trois boutons.
-        barre = AppKit.NSToolbar.alloc().initWithIdentifier_("squamata")
+        barre = AppKit.NSToolbar.alloc().initWithIdentifier_("squama")
         barre.setShowsBaselineSeparator_(False)
         w.setToolbar_(barre)
         w.setToolbarStyle_(AppKit.NSWindowToolbarStyleUnified)

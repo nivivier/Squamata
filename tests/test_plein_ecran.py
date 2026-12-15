@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from squamata import interface
+from squama import interface
 
 
 class FausseFenetre:

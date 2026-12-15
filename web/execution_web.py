@@ -1,11 +1,11 @@
 """Exécution du programme de l'élève dans le navigateur (version web, avec Pyodide).
 
-Équivalent de squamata/execution_eleve.py pour la version web : le programme
+Équivalent de squama/execution_eleve.py pour la version web : le programme
 tourne dans un « worker » du navigateur (voir worker.js), qui fournit :
   - js_ecrire(texte)     : envoie du texte à la console ;
   - js_lire_ligne()      : attend la réponse de l'élève (None si on a cliqué sur Arrêter) ;
   - js_signaler(json)    : envoie une erreur expliquée en français.
-Les explications viennent du même module que l'application : squamata/erreurs.py.
+Les explications viennent du même module que l'application : squama/erreurs.py.
 """
 
 import builtins
@@ -62,9 +62,9 @@ def _remettre_a_neuf():
 
 def _a_remettre(nom):
     """Modules dont le contenu est remis à neuf : pas Python lui-même (sys, builtins),
-    ni Pyodide, ni Squamata (dont ce module, qui garde _DEPART)."""
+    ni Pyodide, ni Squama (dont ce module, qui garde _DEPART)."""
     racine = nom.split(".")[0]
-    return (racine not in _INTERNES and racine not in ("sys", "builtins", "__main__", "squamata")
+    return (racine not in _INTERNES and racine not in ("sys", "builtins", "__main__", "squama")
             and nom != __name__)
 
 
@@ -121,15 +121,15 @@ def _lire_reponse(lire):
 
 
 def _explication(exc, chemin):
-    from squamata.execution_eleve import expliquer_sans_echec
+    from squama.execution_eleve import expliquer_sans_echec
 
     info = expliquer_sans_echec(exc, chemin)
     nom = getattr(exc, "name", None) or ""
     if isinstance(exc, ImportError) and nom.split(".")[0] in INDISPONIBLES:
         module = nom.split(".")[0]
-        info["explication"] = ("Le module « %s » n'existe pas dans la version web de Squamata."
+        info["explication"] = ("Le module « %s » n'existe pas dans la version web de Squama."
                                % module.lstrip("_"))
-        info["conseil"] = ("Pour %s, utilise l'application Squamata installée sur l'ordinateur."
+        info["conseil"] = ("Pour %s, utilise l'application Squama installée sur l'ordinateur."
                            % INDISPONIBLES[module])
     return info
 

@@ -15,7 +15,7 @@ import sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
-from squamata.interface import DOSSIER_UI, _contenu_modules  # noqa: E402
+from squama.interface import DOSSIER_UI, _contenu_modules  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8765"))
 
@@ -57,16 +57,16 @@ window.pywebview = { api: new Proxy({}, { get: (_, nom) => async (...args) => {
   console.log("api." + nom, args);
   if (nom === "demarrer") return INFOS;
   if (nom === "executer") {
-    setTimeout(() => squamata.recevoir([["texte", "Comment t'appelles-tu ? "]]), 300);
+    setTimeout(() => squama.recevoir([["texte", "Comment t'appelles-tu ? "]]), 300);
     return { nom: "premier_programme.py", enregistre: true };
   }
   if (nom === "envoyer") {
-    setTimeout(() => squamata.recevoir([["texte", "Bonjour " + args[0] + " !\\nQuel âge as-tu ? "]]), 150);
-    if (window.__deuxieme) setTimeout(() => squamata.recevoir([["erreur", ERREUR], ["fin", {code: 1, arrete: false}]]), 300);
+    setTimeout(() => squama.recevoir([["texte", "Bonjour " + args[0] + " !\\nQuel âge as-tu ? "]]), 150);
+    if (window.__deuxieme) setTimeout(() => squama.recevoir([["erreur", ERREUR], ["fin", {code: 1, arrete: false}]]), 300);
     window.__deuxieme = true;
     return null;
   }
-  if (nom === "arreter") { setTimeout(() => squamata.recevoir([["fin", {code: -9, arrete: true}]]), 100); return null; }
+  if (nom === "arreter") { setTimeout(() => squama.recevoir([["fin", {code: -9, arrete: true}]]), 100); return null; }
   if (nom === "enregistrer" && args[0]) return { nom: args[0].split("/").pop(), ref: args[0] };
   if (nom === "enregistrer" || nom === "enregistrer_sous") {
     const n = "programme_" + (window.__n = (window.__n || 0) + 1) + ".py";

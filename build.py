@@ -1,13 +1,13 @@
-"""Construit l'application autonome de Squamata pour le système actuel.
+"""Construit l'application autonome de Squama pour le système actuel.
 
 Usage (Python 3.10 ou plus récent) :
     pip install -r requirements.txt pyinstaller==6.22.3
     python build.py
 
 Résultat dans dist/ :
-  - Windows : dist/Squamata/Squamata.exe (+ dossier _internal)
-  - macOS   : dist/Squamata.app
-  - Linux   : dist/Squamata/Squamata (+ dossier _internal)
+  - Windows : dist/Squama/Squama.exe (+ dossier _internal)
+  - macOS   : dist/Squama.app
+  - Linux   : dist/Squama/Squama (+ dossier _internal)
 
 PyInstaller ne sait pas compiler pour un autre système : il faut lancer ce
 script sur chaque système (c'est ce que fait .github/workflows/build.yml).
@@ -36,7 +36,7 @@ EXCLUS = {
 def options_modules_standards():
     """Inclut toute la bibliothèque standard : l'élève peut importer n'importe quel module."""
     if not hasattr(sys, "stdlib_module_names"):
-        sys.exit("Il faut Python 3.10 ou plus récent pour construire Squamata.")
+        sys.exit("Il faut Python 3.10 ou plus récent pour construire Squama.")
     options = []
     for nom in sorted(sys.stdlib_module_names):
         if nom in EXCLUS or nom.startswith("_"):
@@ -62,7 +62,7 @@ def completer_info_plist_mac(app):
     - Elle se déclare en français. Sans cela, macOS affiche en anglais ce qui vient du
       système : menu du clic droit (Cut, Copy, Paste), fenêtres Ouvrir et Enregistrer…
     - Elle sait ouvrir les programmes Python. Sans cela, le Finder refuse de lui donner
-      un .py (« Squamata ne peut pas ouvrir les fichiers au format Script Python ») et
+      un .py (« Squama ne peut pas ouvrir les fichiers au format Script Python ») et
       on ne peut pas glisser un .py sur son icône.
     """
     import plistlib
@@ -88,7 +88,7 @@ def completer_info_plist_mac(app):
 # Python.Runtime.dll quand l'application est sur un lecteur réseau (fréquent dans les
 # établissements) ou vient d'un zip téléchargé et non « débloqué ». Erreur obtenue :
 # « Failed to resolve Python.Runtime.Loader.Initialize ». Ce fichier, lu par .NET au
-# démarrage de Squamata.exe, l'autorise pour les DLL de l'application.
+# démarrage de Squama.exe, l'autorise pour les DLL de l'application.
 CONFIG_DOTNET = """<?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <runtime>
@@ -99,7 +99,7 @@ CONFIG_DOTNET = """<?xml version="1.0" encoding="utf-8"?>
 
 
 def config_dotnet_windows(dossier):
-    with open(os.path.join(dossier, "Squamata.exe.config"), "w", encoding="utf-8") as f:
+    with open(os.path.join(dossier, "Squama.exe.config"), "w", encoding="utf-8") as f:
         f.write(CONFIG_DOTNET)
 
 
@@ -107,7 +107,7 @@ def precalculer_modules():
     """Contenu des modules pour l'auto-complétion, calculé une fois pour toutes (voir interface.py)."""
     import json
 
-    from squamata.interface import calculer_contenu_modules
+    from squama.interface import calculer_contenu_modules
 
     chemin = os.path.join("build", "modules.json")
     os.makedirs("build", exist_ok=True)
@@ -120,29 +120,29 @@ def main():
     modules = precalculer_modules()
     commande = [
         sys.executable, "-m", "PyInstaller", "main.py",
-        "--name", "Squamata",
+        "--name", "Squama",
         "--windowed",          # pas de fenêtre de terminal
         "--onedir",            # démarrage rapide à chaque exécution (F5)
         "--noconfirm", "--clean",
-        "--osx-bundle-identifier", "fr.squamata.editeur",
+        "--osx-bundle-identifier", "fr.squama.editeur",
         # icône de l'application (générée par outils/icones.py)
-        "--icon", os.path.join("squamata", "ressources",
+        "--icon", os.path.join("squama", "ressources",
                                {"darwin": "icone.icns", "win32": "icone.ico"}.get(sys.platform, "icone.png")),
-        "--add-data", os.path.join("squamata", "ressources") + os.pathsep + os.path.join("squamata", "ressources"),
+        "--add-data", os.path.join("squama", "ressources") + os.pathsep + os.path.join("squama", "ressources"),
         # l'interface (HTML, CSS, JS, CodeMirror, polices)
-        "--add-data", os.path.join("squamata", "ui") + os.pathsep + os.path.join("squamata", "ui"),
-        "--add-data", modules + os.pathsep + "squamata",
+        "--add-data", os.path.join("squama", "ui") + os.pathsep + os.path.join("squama", "ui"),
+        "--add-data", modules + os.pathsep + "squama",
         "--collect-all", "webview",
     ]
     commande += options_modules_standards()
     for nom in MODULES_SUPPLEMENTAIRES:
         commande += ["--collect-all", nom]
-    print("Construction de Squamata…")
+    print("Construction de Squama…")
     subprocess.run(commande, check=True)
     if sys.platform == "darwin":
-        completer_info_plist_mac(os.path.join("dist", "Squamata.app"))
+        completer_info_plist_mac(os.path.join("dist", "Squama.app"))
     elif sys.platform == "win32":
-        config_dotnet_windows(os.path.join("dist", "Squamata"))
+        config_dotnet_windows(os.path.join("dist", "Squama"))
     print("Terminé : voir le dossier dist/")
 
 

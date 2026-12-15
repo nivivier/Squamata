@@ -18,7 +18,7 @@ import os
 import sys
 import threading
 
-JOURNAL = bool(os.environ.get("SQUAMATA_DEBUG_MENU"))  # affiche le contenu des menus
+JOURNAL = bool(os.environ.get("SQUAMA_DEBUG_MENU"))  # affiche le contenu des menus
 
 COMMENTER, DECOMMENTER = "Commenter", "Décommenter"
 
@@ -46,7 +46,7 @@ def _dans_l_editeur(x, y):
 def _commenter(oui):
     """Hors du fil de l'interface : run_js attend la page."""
     if _fenetre is not None:
-        js = f"window.squamata.commenter({'true' if oui else 'false'})"
+        js = f"window.squama.commenter({'true' if oui else 'false'})"
         threading.Thread(target=_fenetre.run_js, args=(js,), daemon=True).start()
 
 
@@ -79,14 +79,14 @@ def _macos():
 
     hote = cocoa.BrowserView.WebKitHost
 
-    class CibleMenuSquamata(AppKit.NSObject):
+    class CibleMenuSquama(AppKit.NSObject):
         def commenter_(self, _element):
             _commenter(True)
 
         def decommenter_(self, _element):
             _commenter(False)
 
-    cible = CibleMenuSquamata.alloc().init()
+    cible = CibleMenuSquama.alloc().init()
     _garder.append(cible)
 
     def sur_le_code(vue, event):
@@ -280,7 +280,7 @@ def _ajouter_commenter_linux(webkit, menu_contextuel):
 
         menu_contextuel.append(webkit.ContextMenuItem.new_separator())
         for nom, titre, oui in (("commenter", COMMENTER, True), ("decommenter", DECOMMENTER, False)):
-            action = Gio.SimpleAction.new("squamata-" + nom, None)
+            action = Gio.SimpleAction.new("squama-" + nom, None)
             action.connect("activate", (lambda oui: lambda *_: _commenter(oui))(oui))
             _garder.append(action)
             menu_contextuel.append(webkit.ContextMenuItem.new_from_gaction(action, titre, None))

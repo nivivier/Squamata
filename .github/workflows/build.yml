@@ -1,6 +1,6 @@
 name: Construction
 
-# Construit Squamata pour Windows, macOS et Linux.
+# Construit Squama pour Windows, macOS et Linux.
 # - à chaque lancement manuel (onglet « Actions » > « Run workflow ») ;
 # - à chaque étiquette v* (ex. v0.1.0) : crée aussi une « Release » GitHub.
 
@@ -23,11 +23,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            archive: Squamata-windows.zip
+            archive: Squama-windows.zip
           - os: macos-latest
-            archive: Squamata-macos.zip
+            archive: Squama-macos.zip
           - os: ubuntu-22.04   # glibc ancienne = compatible avec plus de distributions
-            archive: Squamata-linux.tar.gz
+            archive: Squama-linux.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -62,15 +62,15 @@ jobs:
 
       - name: Archive (Windows)
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path dist/Squamata -DestinationPath ${{ matrix.archive }}
+        run: Compress-Archive -Path dist/Squama -DestinationPath ${{ matrix.archive }}
 
       - name: Archive (macOS)
         if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent dist/Squamata.app ${{ matrix.archive }}
+        run: ditto -c -k --keepParent dist/Squama.app ${{ matrix.archive }}
 
       - name: Archive (Linux)
         if: runner.os == 'Linux'
-        run: tar -czf ${{ matrix.archive }} -C dist Squamata
+        run: tar -czf ${{ matrix.archive }} -C dist Squama
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -101,11 +101,11 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Squamata-web.zip
-          path: dist/Squamata-web.zip
+          name: Squama-web.zip
+          path: dist/Squama-web.zip
 
       - name: Publication
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          files: dist/Squamata-web.zip
+          files: dist/Squama-web.zip

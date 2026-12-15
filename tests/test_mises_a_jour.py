@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from squamata import mises_a_jour, parametres
+from squama import mises_a_jour, parametres
 
 
 class TestNumeros(unittest.TestCase):
@@ -35,7 +35,7 @@ class TestUneFoisParJour(unittest.TestCase):
         patch = mock.patch.object(parametres, "dossier_config", return_value=self.dossier.name)
         patch.start()
         self.addCleanup(patch.stop)
-        from squamata.interface import Api
+        from squama.interface import Api
 
         self.api = Api.__new__(Api)
         self.api._reglages = parametres.charger()

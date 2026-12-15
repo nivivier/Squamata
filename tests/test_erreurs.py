@@ -13,7 +13,7 @@ MARQUEUR = "\x1e"
 
 
 def executer(code, entree="", nom="programme.py", autres=None):
-    """Exécute du code élève comme le fait Squamata. Renvoie (sortie, erreur ou None)."""
+    """Exécute du code élève comme le fait Squama. Renvoie (sortie, erreur ou None)."""
     with tempfile.TemporaryDirectory() as dossier:
         for n, c in (autres or {}).items():
             with open(os.path.join(dossier, n), "w", encoding="utf-8") as f:
@@ -53,6 +53,13 @@ class TestErreurs(unittest.TestCase):
         self.assertEqual(err["type"], "SyntaxError")
         _, err = executer("x = 1 / 0\n")
         self.assertEqual(err["type"], "ZeroDivisionError")
+
+    def test_nombre_de_valeurs_pour_une_fonction_python(self):
+        self.verifier("for i in range():\n    print(i)\n", 1, "« range » accepte au moins 1 valeur(s), mais en a reçu 0", "range(5)")
+        self.verifier("x = input('a', 'b')\n", 1, "« input » accepte au plus 1 valeur(s), mais en a reçu 2")
+        self.verifier("x = abs()\n", 1, "« abs » accepte 1 valeur(s), mais en a reçu 0")
+        self.verifier("x = round()\n", 1, "Il manque une valeur pour appeler « round »")
+        self.verifier("x = map(int)\n", 1, "« map » a besoin d'au moins 2 valeurs")
 
     def test_sortie_normale_et_input(self):
         sortie, err = executer("n = input('Nom ? ')\nprint('Bonjour', n, 'é')\n", entree="Léa\n")
@@ -174,6 +181,16 @@ class TestErreurs(unittest.TestCase):
 
     def test_randint(self):
         self.verifier("import random\nrandom.randint(5, 1)\n", 2, "randint")
+
+
+    def test_colonnes_de_l_erreur(self):
+        # La partie exacte de la ligne qui a échoué, en caractères (même avec des accents avant).
+        _, err = executer("def moyenne(notes):\n    return sum(notes) / len(notes)\n\nprint(moyenne([]))\n")
+        debut, fin = err["colonnes"]
+        self.assertEqual(err["code"][debut:fin], "sum(notes) / len(notes)")
+        _, err = executer("é = [1, 2]\nprint('élève', é[5])\n")
+        debut, fin = err["colonnes"]
+        self.assertEqual(err["code"][debut:fin], "é[5]")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-/* Squamata (version web) — service worker de secours.
+/* Squama (version web) — service worker de secours.
  *
  * input() et le bouton Arrêter ont besoin que la page soit « isolée » (en-têtes
  * Cross-Origin-Opener-Policy et Cross-Origin-Embedder-Policy). Le fichier .htaccess

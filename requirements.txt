@@ -1,3 +1,3 @@
-# Version figée : squamata/clic_droit.py et interface.py (Cmd+W) adaptent des parties
+# Version figée : squama/clic_droit.py et interface.py (Cmd+W) adaptent des parties
 # internes de pywebview. Avant de changer de version, vérifier le clic droit et Cmd+W.
 pywebview==6.2.1

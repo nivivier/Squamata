@@ -1,10 +1,10 @@
-"""Fenêtre de Squamata et pont entre l'interface (HTML/JS) et Python.
+"""Fenêtre de Squama et pont entre l'interface (HTML/JS) et Python.
 
 L'interface est une page web (dossier ui/) affichée par le moteur web du
 système (WebView2 sous Windows, WebKit sous macOS et Linux) grâce à pywebview.
 Le JavaScript appelle les méthodes publiques de la classe Api avec
 `await pywebview.api.nom_methode(...)`. Dans l'autre sens, Python appelle
-les fonctions de `window.squamata` (voir ui/app.js).
+les fonctions de `window.squama` (voir ui/app.js).
 
 Les attributs qui commencent par « _ » ne sont pas visibles depuis le JavaScript.
 """
@@ -25,9 +25,9 @@ import webbrowser
 
 import webview
 
-from squamata import (NOM, VERSION, associations, barre_titre_mac, barre_titre_windows, clic_droit,
+from squama import (NOM, VERSION, associations, barre_titre_mac, barre_titre_windows, clic_droit,
                       fichiers, instance_unique, mises_a_jour, parametres)
-from squamata.executeur import Executeur
+from squama.executeur import Executeur
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 DOSSIER_UI = os.path.join(ICI, "ui")
@@ -35,7 +35,6 @@ ICONE = os.path.join(ICI, "ressources", "icone.png")
 TYPES_FICHIERS = ("Programmes Python (*.py)", "Tous les fichiers (*.*)")
 INTERVALLE_ENVOI = 0.03        # secondes entre deux envois de sortie à l'interface
 MAX_CARACTERES_PAR_ENVOI = 50000
-TAILLE_MAX_FICHIER = 2 * 1024 * 1024   # octets : bien plus qu'un programme d'élève
 DELAI_RESERVE = 3          # s : voir demarrer()
 
 # Textes de pywebview (menus de macOS, quelques fenêtres) : en français.
@@ -109,7 +108,12 @@ def _lire_fichier(chemin):
         texte = brut.decode("utf-8-sig")
     except UnicodeDecodeError:
         texte = brut.decode("cp1252", errors="replace")  # vieux fichiers Windows
-    return texte.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
+    texte = texte.replace("\r\n", "\n").replace("\r", "\n")
+    # Tabulations → 4 espaces dans un programme seulement (mélangées aux espaces, Python
+    # refuse le code). Un fichier de données (.txt, .tsv…) garde les siennes.
+    if chemin.lower().endswith(".py"):
+        texte = texte.replace("\t", "    ")
+    return texte
 
 
 class Api:
@@ -161,7 +165,7 @@ class Api:
     def demarrer(self):
         """Appelée par l'interface quand elle est prête."""
         # On prépare la première exécution, un peu après : depuis un lecteur réseau, lancer un
-        # second Squamata tout de suite ralentirait la fin du démarrage de l'interface.
+        # second Squama tout de suite ralentirait la fin du démarrage de l'interface.
         self._executeur.preparer_reserve(delai=DELAI_RESERVE)
         with self._verrou_ouverture:
             self._interface_prete = True
@@ -241,9 +245,9 @@ class Api:
     def _ouvrir_chemin(self, chemin):
         chemin = os.path.abspath(chemin)
         try:
-            if os.path.getsize(chemin) > TAILLE_MAX_FICHIER:
-                return {"erreur": "« %s » est trop gros pour être un programme Python (plus de 2 Mo)."
-                                  % os.path.basename(chemin)}
+            if os.path.getsize(chemin) > parametres.TAILLE_MAX_FICHIER:
+                return {"erreur": "« %s » est trop gros pour être un programme Python (plus de %d Mo)."
+                                  % (os.path.basename(chemin), parametres.TAILLE_MAX_FICHIER // 2**20)}
             contenu = _lire_fichier(chemin)
         except OSError as exc:
             return {"erreur": "Impossible d'ouvrir « %s » : %s" % (os.path.basename(chemin), exc.strerror or exc)}
@@ -318,7 +322,7 @@ class Api:
         # Dans un autre fil : on peut être appelé depuis le fil principal de l'interface,
         # qu'evaluate_js bloquerait en attendant la réponse de la page.
         threading.Thread(target=lambda: self._fenetre.evaluate_js(
-            "window.squamata.ouvrirFichiers(%s)" % json.dumps(resultats)), daemon=True).start()
+            "window.squama.ouvrirFichiers(%s)" % json.dumps(resultats)), daemon=True).start()
 
     def _fichiers_deposes(self, evenement):
         """Fichiers glissés sur la fenêtre (pywebview donne leur chemin complet)."""
@@ -328,7 +332,7 @@ class Api:
             self._ouvrir_depuis_le_systeme(chemins)
 
     def _connu(self, ref):
-        """Vrai si ref est un fichier que l'élève a ouvert ou enregistré dans Squamata.
+        """Vrai si ref est un fichier que l'élève a ouvert ou enregistré dans Squama.
 
         L'interface ne peut écrire que dans ces fichiers : même si une page piégée
         arrivait à appeler l'API, elle ne pourrait pas écrire ailleurs sur le disque.
@@ -373,7 +377,7 @@ class Api:
 
         nom : nom de l'onglet (utile à la version web seulement)."""
         if ref and not self._connu(ref):
-            return {"erreur": "Ce fichier n'a pas été ouvert dans Squamata : enregistre-le d'abord."}
+            return {"erreur": "Ce fichier n'a pas été ouvert dans Squama : enregistre-le d'abord."}
         if ref:
             resultat = self._ecrire(ref, contenu)
             if "erreur" in resultat:
@@ -381,10 +385,10 @@ class Api:
             chemin = ref
         else:
             # Programme pas encore enregistré : on l'exécute depuis un fichier temporaire,
-            # dans un dossier réservé à l'utilisateur (un dossier commun comme /tmp/squamata
+            # dans un dossier réservé à l'utilisateur (un dossier commun comme /tmp/squama
             # pourrait être préparé par un autre utilisateur de l'ordinateur).
             if not self._dossier_temporaire or not os.path.isdir(self._dossier_temporaire):
-                self._dossier_temporaire = tempfile.mkdtemp(prefix="squamata-")
+                self._dossier_temporaire = tempfile.mkdtemp(prefix="squama-")
             chemin = os.path.join(self._dossier_temporaire, "sans_titre.py")
             try:
                 with open(chemin, "w", encoding="utf-8", newline="\n") as f:
@@ -459,7 +463,7 @@ class Api:
             if envoi and self._fenetre:
                 # evaluate_js attend que l'interface ait tout affiché : le programme
                 # ne peut pas produire du texte plus vite que l'écran ne l'affiche.
-                self._fenetre.evaluate_js("window.squamata.recevoir(%s)" % json.dumps(envoi))
+                self._fenetre.evaluate_js("window.squama.recevoir(%s)" % json.dumps(envoi))
 
     # ------------------------------------------------------------------
     # Réglages et fermeture
@@ -478,11 +482,13 @@ class Api:
             "actuelle": VERSION,
             "derniere": derniere or None,
             "plusRecente": mises_a_jour.plus_recente(derniere, VERSION),
-            "verifier": self._reglages["verifier_mises_a_jour"],
         }
 
     def ouvrir_page_telechargement(self):
         webbrowser.open(mises_a_jour.PAGE_TELECHARGEMENT)
+
+    def ouvrir_page_projet(self):
+        webbrowser.open(mises_a_jour.PAGE_PROJET)
 
     def changer_reglages(self, nouveaux):
         for cle, valeur in (nouveaux or {}).items():
@@ -503,7 +509,7 @@ class Api:
             self._executeur.arreter()
             return True
         # Modifications non enregistrées : l'interface pose la question.
-        threading.Thread(target=lambda: self._fenetre.evaluate_js("window.squamata.demanderFermeture()"),
+        threading.Thread(target=lambda: self._fenetre.evaluate_js("window.squama.demanderFermeture()"),
                          daemon=True).start()
         return False
 
@@ -575,7 +581,7 @@ def _ouvrir_les_documents_mac(api):
 
 
 def _a_propos_mac(api):
-    """macOS : « À propos de Squamata » (menu de l'application) ouvre la fenêtre « À propos »
+    """macOS : « À propos de Squama » (menu de l'application) ouvre la fenêtre « À propos »
     de la page au lieu du petit panneau standard de macOS.
 
     pywebview recrée ses menus quand une fenêtre passe au premier plan : on modifie donc
@@ -592,7 +598,7 @@ def _a_propos_mac(api):
         def aPropos_(self, _expediteur):
             # Dans un autre fil : evaluate_js bloquerait le fil principal, qui affiche la page.
             if api._fenetre:
-                threading.Thread(target=lambda: api._fenetre.evaluate_js("window.squamata.aPropos()"),
+                threading.Thread(target=lambda: api._fenetre.evaluate_js("window.squama.aPropos()"),
                                  daemon=True).start()
 
     cible = CibleAPropos.alloc().init()
@@ -623,14 +629,14 @@ def _options_navigateur():
         return {"private_mode": True}
     import socket
 
-    # Hors mode privé, pywebview utilise un port fixe : deux Squamata ouverts
+    # Hors mode privé, pywebview utilise un port fixe : deux Squama ouverts
     # (ou deux élèves sur la même machine) se gêneraient. On prend un port libre.
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     return {
         "private_mode": False,
-        "storage_path": os.path.join(os.environ["LOCALAPPDATA"], "Squamata", "WebView2"),
+        "storage_path": os.path.join(os.environ["LOCALAPPDATA"], "Squama", "WebView2"),
         "http_port": port,
     }
 
@@ -652,6 +658,7 @@ def _au_premier_plan(fenetre):
 
 
 def lancer(fichier=None):
+    parametres.reprendre_ancien_dossier()  # avant de lire les réglages
     api = Api(fichier)
     api._preparer_modules()
     reglages = api._reglages
@@ -698,7 +705,7 @@ def lancer(fichier=None):
         arreter_ecoute = instance_unique.ecouter(fichiers_recus)
     clic_droit.activer(fenetre)
     threading.Thread(target=associations.enregistrer, daemon=True).start()  # Windows : icône des .py
-    webview.start(debug=bool(os.environ.get("SQUAMATA_DEBUG")), icon=icone, localization=FRANCAIS,
+    webview.start(debug=bool(os.environ.get("SQUAMA_DEBUG")), icon=icone, localization=FRANCAIS,
                   **_options_navigateur())
     # La fenêtre est fermée. Des fils de pywebview peuvent encore attendre une page qui
     # n'existe plus (ex. la réponse à api.quitter() après « Ne pas enregistrer ») : sans

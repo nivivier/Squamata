@@ -1,4 +1,4 @@
-/* Squamata (version web) — exécution des programmes Python dans un « worker ».
+/* Squama (version web) — exécution des programmes Python dans un « worker ».
  *
  * Le worker tourne à côté de la page : un programme long ou une boucle infinie
  * ne fige pas l'interface. Python vient de Pyodide (dossier pyodide/).
@@ -68,19 +68,19 @@ async function demarrer(message) {
   pyodide.setStdout(sortieBrute);
   pyodide.setStderr(sortieBrute);
 
-  // Les fichiers Python de Squamata (dont les explications d'erreur) vont sur le disque virtuel.
+  // Les fichiers Python de Squama (dont les explications d'erreur) vont sur le disque virtuel.
   // (dans python.json, car beaucoup d'hébergeurs refusent d'envoyer des fichiers .py)
   const reponse = await fetch(new URL("python.json", import.meta.url), { cache: "no-cache" }); // revérifié : jamais une ancienne version
   if (!reponse.ok) throw new Error("le fichier python.json est introuvable (erreur " + reponse.status + ")");
   const FS = pyodide.FS;
-  FS.mkdirTree("/home/pyodide/squamata");
+  FS.mkdirTree("/home/pyodide/squama");
   for (const [nom, texte] of Object.entries(await reponse.json())) {
     FS.writeFile("/home/pyodide/" + nom, texte);
   }
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
   executer = pyodide.pyimport("execution_web").executer;
   // Prépare les explications d'erreur dès maintenant (première erreur plus rapide).
-  pyodide.runPython("import squamata.erreurs");
+  pyodide.runPython("import squama.erreurs");
   postMessage({ type: "pret", python: pyodide.runPython("import sys; sys.version.split()[0]") });
 }
 

@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 
-from squamata.executeur import Executeur
+from squama.executeur import Executeur
 
 
 def evenements_jusqua_fin(ex, delai=15):

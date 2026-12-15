@@ -39,7 +39,7 @@ def expliquer_sans_echec(exc, chemin):
     """L'erreur expliquée en français (erreurs.expliquer), ou au moins son message brut :
     on ne doit jamais planter en expliquant une erreur. Sert aussi à la version web."""
     try:
-        from squamata.erreurs import expliquer
+        from squama.erreurs import expliquer
 
         return expliquer(exc, chemin)
     except Exception as bug:

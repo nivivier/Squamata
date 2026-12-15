@@ -1,8 +1,8 @@
-/* Squamata — logique de l'interface.
+/* Squama — logique de l'interface.
  *
  * Communication avec Python :
- *   - JS → Python : await api.nom_methode(...)  (voir squamata/interface.py, classe Api)
- *   - Python → JS : window.squamata.recevoir(...), window.squamata.demanderFermeture()
+ *   - JS → Python : await api.nom_methode(...)  (voir squama/interface.py, classe Api)
+ *   - Python → JS : window.squama.recevoir(...), window.squama.demanderFermeture()
  */
 "use strict";
 
@@ -43,6 +43,8 @@ const ICONES = {
   enregistrer: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
   "enregistrer-sous": '<path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.2a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V10"/><path d="M7 21v-7a1 1 0 0 1 1-1h4"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/><path d="M21.4 14.6a1.6 1.6 0 0 0-2.3-2.3l-5.2 5.2a2 2 0 0 0-.5.9L13 21l2.6-.4a2 2 0 0 0 .9-.5z"/>',
   fermer: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  repere: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  terminal: '<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
   executer: { plein: true, d: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/>' },
   arreter: { plein: true, d: '<rect x="5" y="5" width="14" height="14" rx="2.5"/>' },
@@ -63,7 +65,7 @@ const ICONES = {
   auto: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   clair: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
   sombre: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-  squamata: '<path transform="translate(-3.9 -4)" d="M21.5 9.5c-1.6-1.4-3.6-2-5.6-2-3.4 0-5.9 1.9-5.9 4.6 0 5.7 11.8 3.1 11.8 8.3 0 2.6-2.5 4.1-5.8 4.1-2.3 0-4.4-.8-6-2.3"/>',
+  squama: '<path transform="translate(-3.9 -4)" d="M21.5 9.5c-1.6-1.4-3.6-2-5.6-2-3.4 0-5.9 1.9-5.9 4.6 0 5.7 11.8 3.1 11.8 8.3 0 2.6-2.5 4.1-5.8 4.1-2.3 0-4.4-.8-6-2.3"/>',
   fantaisie: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/>',
 };
 
@@ -157,13 +159,19 @@ function ouvrirDialogue(element) {
   if (bouton) bouton.focus();
 }
 
+/* Sans bouton « Fermer » : un clic à côté ferme la fenêtre « À propos » (Échap aussi). */
+$("#voile").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget && dialogueOuvert && dialogueOuvert.classList.contains("a-propos")) fermerDialogue();
+});
+
 function fermerDialogue() {
   const voile = $("#voile");
   if (dialogueOuvert && dialogueOuvert.quandFerme) dialogueOuvert.quandFerme();
   voile.hidden = true;
   voile.innerHTML = "";
   dialogueOuvert = null;
-  if (vue) vue.focus();
+  // Écran tactile : le focus ouvrirait le clavier alors que l'élève n'a pas touché le code.
+  if (vue && !ecranTactile()) vue.focus();
 }
 
 /** Pose une question. boutons : [{cle, texte, style}]. Renvoie la clé choisie (null si annulé). */
@@ -718,59 +726,97 @@ function avecCode(element, texte) {
   });
 }
 
+// Carte d'erreur, en trois parties : où (ligne et code, en gris), quoi (l'erreur, en rouge),
+// que faire (le conseil, en vert, replié au départ pour que l'élève cherche d'abord seul).
 function carteErreur(info) {
   const carte = creer("div", "carte-erreur");
-  const entete = creer("div", "entete");
-  entete.innerHTML = icone("alerte");
-  // Nom Python de l'erreur (ex. SyntaxError), puis sa traduction.
+  const fichierAutre = info.fichierCourant || !info.ligne ? ""
+    : ` du fichier « ${(info.onglet && info.onglet.nom) || info.nomFichier || ""} »`;
+  const allerALErreur = info.onglet && info.ligne ? () => {
+    if (!onglets.includes(info.onglet)) return notifier("Ce fichier n'est plus ouvert.", "erreur");
+    activerOnglet(info.onglet);
+    allerALigne(info.ligne);
+  } : null;
+  const rendreCliquable = (el) => {
+    if (!allerALErreur) return;
+    el.classList.add("cliquable");
+    el.dataset.aide = "Aller à cette ligne";
+    el.onclick = allerALErreur;
+  };
+  const etape = (classe, nomIcone, ...contenu) => {
+    const e = creer("div", "etape " + classe);
+    const pastille = creer("span", "pastille");
+    pastille.innerHTML = icone(nomIcone);
+    const corps = creer("div", "corps");
+    corps.append(...contenu.filter(Boolean));
+    e.append(pastille, corps);
+    carte.appendChild(e);
+  };
+
+  // Où : « LIGNE N — dans la fonction f() », puis la ligne de code, l'endroit exact souligné.
+  if (info.ligne) {
+    const titre = creer("div", "etiquette");
+    const lien = creer(allerALErreur ? "button" : "span", "lien", `Ligne ${info.ligne}${fichierAutre}`);
+    rendreCliquable(lien);
+    titre.append(lien);
+    if (info.fonction) titre.append(creer("span", "contexte", ` — dans la fonction ${info.fonction}()`));
+    let blocCode = null;
+    const code = info.code || "";
+    if (code.trim()) {
+      const indentation = code.length - code.trimStart().length;
+      // Partie à souligner : les colonnes données par Python, sinon toute la ligne.
+      let [debut, fin] = info.colonnes || [];
+      if (!(debut >= 0 && fin > debut && debut < code.length)) [debut, fin] = [indentation, code.length];
+      debut = Math.max(debut, indentation);
+      fin = Math.min(fin, code.length);
+      blocCode = creer("div", "code");
+      blocCode.append(code.slice(indentation, debut), creer("span", "souligne", code.slice(debut, fin)), code.slice(fin));
+      rendreCliquable(blocCode);
+    }
+    etape("ou", "repere", titre, blocCode);
+  }
+
+  // Quoi : « ERREUR DE TYPE (TypeError) », l'explication, et le message Python d'origine à la demande.
+  const ligneTitre = creer("div", "ligne-titre");
+  ligneTitre.append(creer("strong", "titre", info.categorie || "Erreur"));
   const nomType = info.type || (info.original || "").split(":")[0].trim();
   if (/^[A-Za-z_][\w.]*$/.test(nomType)) {
-    const groupe = creer("span");
-    groupe.append(creer("code", "type-erreur", nomType), "\u00a0:");
-    entete.appendChild(groupe);
+    const nomPython = creer("span", "nom-python");
+    nomPython.append("(", creer("code", "type-erreur", nomType), ")");
+    ligneTitre.append(nomPython);
   }
-  entete.appendChild(creer("strong", "", info.categorie || "Erreur"));
-  if (info.ligne) {
-    const cible = info.onglet;
-    if (cible) {
-      const lien = creer("button", "lien-ligne",
-                         "ligne " + info.ligne + (info.fichierCourant ? "" : ` du fichier « ${cible.nom} »`));
-      lien.title = "Aller à cette ligne";
-      lien.onclick = () => {
-        if (!onglets.includes(cible)) return notifier("Ce fichier n'est plus ouvert.", "erreur");
-        activerOnglet(cible);
-        allerALigne(info.ligne);
-      };
-      entete.appendChild(lien);
-    } else {
-      entete.appendChild(creer("span", "",
-        `ligne ${info.ligne}` + (info.nomFichier ? ` du fichier « ${info.nomFichier} »` : "")));
-    }
-  }
-  if (info.fonction) {
-    entete.appendChild(creer("span", "contexte", `dans la fonction ${info.fonction}()`));
-  }
-  carte.appendChild(entete);
-
-  if (info.code && info.code.trim()) {
-    carte.appendChild(creer("div", "code", info.code.trim()));
-  }
-  const expl = creer("p", "explication");
-  avecCode(expl, info.explication || "");
-  carte.appendChild(expl);
-  if (info.conseil) {
-    const conseil = creer("div", "conseil");
-    conseil.innerHTML = icone("conseil");
-    const texte = creer("span");
-    avecCode(texte, info.conseil);
-    conseil.appendChild(texte);
-    carte.appendChild(conseil);
-  }
+  const explication = creer("p", "explication");
+  avecCode(explication, info.explication || "");
+  let original = null;
   if (info.original) {
-    const d = document.createElement("details");
-    d.innerHTML = "<summary>Message Python d'origine</summary><code></code>";
-    $("code", d).textContent = info.original;
-    carte.appendChild(d);
+    original = creer("code", "message-original", info.original);
+    original.hidden = true;
+    const voir = creer("button", "bouton-icone petit voir-original");
+    voir.innerHTML = icone("terminal");
+    voir.dataset.aide = "Message Python d'origine";
+    voir.setAttribute("aria-label", "Message Python d'origine");
+    voir.setAttribute("aria-expanded", "false");
+    voir.onclick = () => {
+      original.hidden = !original.hidden;
+      voir.setAttribute("aria-expanded", String(!original.hidden));
+    };
+    ligneTitre.append(voir);
+  }
+  etape("quoi", "alerte", ligneTitre, explication, original);
+
+  // Que faire : le conseil, caché au départ ; « CONSEIL › » l'ouvre.
+  if (info.conseil) {
+    const texte = creer("span", "texte-conseil");
+    avecCode(texte, info.conseil);
+    texte.hidden = true;
+    const titre = creer("button", "etiquette ouvrir-conseil", "Conseil");
+    titre.insertAdjacentHTML("beforeend", icone("chevron"));
+    titre.setAttribute("aria-expanded", "false");
+    titre.onclick = () => {
+      texte.hidden = !texte.hidden;
+      titre.setAttribute("aria-expanded", String(!texte.hidden));
+    };
+    etape("conseil", "conseil", titre, texte);
   }
   blocTexte = null;
   insererDansConsole(carte);
@@ -832,6 +878,8 @@ function placerCurseur(champ, curseur) {
 function retirerSaisie() {
   if (saisie && saisie.closest(".ligne-saisie")) saisie.closest(".ligne-saisie").remove();
   saisie = null;
+  // Un champ retiré de la page ne signale pas toujours qu'il perd le focus.
+  if (document.body.classList.contains("clavier-ouvert")) setTimeout(ajusterAuClavier);
 }
 
 sortie.addEventListener("mouseup", () => {
@@ -1010,18 +1058,87 @@ const ecranTactile = () => matchMedia("(pointer: coarse)").matches;
 
 /* Écran tactile : quand le clavier s'ouvre pour répondre à input(), il recouvrirait la console.
    La page se réduit alors à la partie visible au-dessus du clavier, la console prend presque
-   toute la place et défile jusqu'à la ligne de réponse. Tout revient quand le clavier se ferme. */
+   toute la place et défile jusqu'à la ligne de réponse. Tout revient quand le clavier se ferme.
+
+   À la fermeture (dernière réponse, toucher ailleurs), l'éditeur ne revient qu'une fois le clavier
+   rentré : sinon il réapparaît tassé au-dessus du clavier, puis la page saute une deuxième fois
+   quand le clavier disparaît. En attendant, la console suit le clavier qui descend. */
+let hauteurSansClavier = 0;    // hauteur visible quand le clavier est fermé
+let attenteClavier = null;     // délai de secours si le navigateur ne signale pas la fermeture
+
 function ajusterAuClavier() {
-  const ouvert = ecranTactile() && !!saisie && document.activeElement === saisie;
-  document.body.classList.toggle("clavier-ouvert", ouvert);
   const vv = window.visualViewport;
-  document.documentElement.style.height = ouvert && vv ? vv.height + "px" : "";
-  if (ouvert) {
-    window.scrollTo(0, 0);  // iOS fait défiler la page sous le clavier au lieu de la réduire
-    saisie.scrollIntoView({ block: "nearest" });
+  const ouvert = ecranTactile() && !!saisie && document.activeElement === saisie;
+  const affiche = document.body.classList.contains("clavier-ouvert");
+  if (!affiche && !ouvert) {
+    if (vv) hauteurSansClavier = vv.height;
+    return;
   }
+  const clavierVisible = vv && vv.height < hauteurSansClavier - 80;
+  if (affiche && !ouvert && clavierVisible) {
+    document.documentElement.style.height = vv.height + "px";
+    if (!attenteClavier) attenteClavier = setTimeout(() => { attenteClavier = null; retablirApresClavier(); }, 700);
+    return;
+  }
+  if (!ouvert) return retablirApresClavier();
+  clearTimeout(attenteClavier);
+  attenteClavier = null;
+  if (!affiche) {
+    // La console s'agrandit en douceur jusqu'à toute la page ; l'éditeur, encore là pendant
+    // ce temps, se réduit au-dessus, puis disparaît.
+    const depart = tailleConsole();
+    document.body.classList.add("clavier-ouvert", "ouverture-clavier");
+    animerConsole(depart, "100%", () => document.body.classList.remove("ouverture-clavier"));
+  }
+  document.documentElement.style.height = vv ? vv.height + "px" : "";
+  window.scrollTo(0, 0);  // iOS fait défiler la page sous le clavier au lieu de la réduire
+  saisie.scrollIntoView({ block: "nearest" });
 }
-if (window.visualViewport) window.visualViewport.addEventListener("resize", ajusterAuClavier);
+
+function retablirApresClavier() {
+  clearTimeout(attenteClavier);
+  attenteClavier = null;
+  if (!document.body.classList.contains("clavier-ouvert")) return;
+  document.documentElement.style.height = "";
+  // La console reprend sa taille en douceur (de toute la page à sa part habituelle),
+  // pendant que l'éditeur et la barre d'état reviennent en fondu.
+  document.body.classList.remove("ouverture-clavier");
+  const depart = tailleConsole();
+  document.body.classList.remove("clavier-ouvert");
+  const arrivee = tailleConsole();
+  document.body.classList.add("retour-clavier");
+  animerConsole(depart, arrivee + "px", () => document.body.classList.remove("retour-clavier"));
+}
+
+/* Taille de la console dans le sens où elle partage la place avec l'éditeur. */
+function tailleConsole() {
+  const c = $("#zone-console");
+  const r = c.getBoundingClientRect();
+  return getComputedStyle(c.parentElement).flexDirection.startsWith("row") ? r.width : r.height;
+}
+
+/* Fait passer la console de depart (px) à arrivee (« 100% » ou « 250px ») en 0,5 s. */
+let finAnimationConsole = null;
+function animerConsole(depart, arrivee, apres) {
+  const c = $("#zone-console");
+  clearTimeout(finAnimationConsole);
+  c.style.transition = "none";
+  c.style.flex = `0 0 ${depart}px`;
+  void c.offsetWidth;
+  c.style.transition = "flex-basis 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)";
+  c.style.flexBasis = arrivee;
+  defilerEnBas();
+  finAnimationConsole = setTimeout(() => {
+    c.style.transition = c.style.flex = "";
+    apres();
+    defilerEnBas();
+    if (saisie && document.activeElement === saisie) saisie.scrollIntoView({ block: "nearest" });
+  }, 550);
+}
+if (window.visualViewport) {
+  hauteurSansClavier = window.visualViewport.height;
+  window.visualViewport.addEventListener("resize", ajusterAuClavier);
+}
 document.addEventListener("focusin", ajusterAuClavier);
 document.addEventListener("focusout", () => setTimeout(ajusterAuClavier));  // après le changement de focus
 
@@ -1345,80 +1462,72 @@ separateur($("#separateur-fichiers"), () => {
 /* ------------------------------------------------------------------ *
  * Version : nouvelle version disponible, fenêtre « À propos »         *
  * ------------------------------------------------------------------ */
-let infosMaj = null;  // {actuelle, derniere, plusRecente, verifier} (application installée)
+let infosMaj = null;  // {actuelle, derniere, plusRecente}
 
 async function verifierMiseAJour() {
   try { infosMaj = await api.mise_a_jour(); } catch (e) { return; }
   const pastille = $("#badge-version .pastille-maj");
   pastille.hidden = !infosMaj.plusRecente;
   $("#badge-version").dataset.aide = infosMaj.plusRecente
-    ? `Nouvelle version disponible : Squamata ${infosMaj.derniere}`
-    : `Squamata ${infos.version} · Python ${infos.python}`;
+    ? `Nouvelle version disponible : Squama ${infosMaj.derniere}`
+    : `Squama ${infos.version} · Python ${infos.python}`;
 }
 
 function aPropos() {
   const d = creer("div", "dialogue a-propos");
   d.setAttribute("role", "dialog");
-  d.setAttribute("aria-label", "À propos de Squamata");
-  // Titre : « Squamata », dont le S est le logo.
-  d.insertAdjacentHTML("beforeend", `<h2 class="nom-logo" aria-label="Squamata"><span aria-hidden="true">quamata</span></h2><dl>
-    <dt>Version actuelle</dt><dd class="actuelle"></dd>
-    <dt class="ecart">Dernière version</dt><dd class="derniere ecart"></dd>
-    <dd class="choix-verifier" hidden><label><input type="checkbox"> Vérifier chaque jour</label></dd>
-    <dt class="ecart">Python</dt><dd class="python ecart"></dd></dl>
-    <div class="pied-dialogue"></div>`);
-  // Le serpent seul (sans le carré), recadré sur son tracé, dans la couleur du texte.
+  d.setAttribute("aria-label", "À propos de Squama");
+  // Titre : « Squama », dont le S est le logo.
+  d.insertAdjacentHTML("beforeend", `<h2 class="nom-logo" aria-label="Squama"><span aria-hidden="true">quama</span></h2>
+    <p class="version"></p>
+    <p class="python"></p>
+    <p class="description">Un éditeur Python simple, léger, avec les messages d'erreur en français,
+      pour apprendre à programmer.</p>
+    <button class="lien-github">Code source sur GitHub</button>`);
+  // Le serpent seul (sans le carré), recadré sur son tracé ; l'œil est un trou, comme sur l'icône.
   const serpent = $("#badge-version svg path").getAttribute("d");
-  $(".nom-logo", d).insertAdjacentHTML("afterbegin",
-    `<svg viewBox="7.8 6.6 15.7 19.8" aria-hidden="true"><path transform="translate(.2 .8)" d="${serpent}"/></svg>`);
-  $(".actuelle", d).textContent = infos.version;
-  $(".python", d).textContent = infos.python;
-  if (api.mise_a_jour) {
-    const choix = $(".choix-verifier", d);
-    choix.hidden = false;
-    choix.title = "Regarder une fois par jour s'il existe une nouvelle version de Squamata";
-    $("input", choix).checked = reglages.verifier_mises_a_jour !== false;
-    $("input", choix).onchange = async (e) => {
-      clearTimeout(minuteurReglages);  // enregistré tout de suite : mise_a_jour() le relit
-      Object.assign(reglagesAEnvoyer, { verifier_mises_a_jour: e.target.checked });
-      reglages.verifier_mises_a_jour = e.target.checked;
-      await api.changer_reglages(reglagesAEnvoyer);
-      reglagesAEnvoyer = {};
-      await verifierMiseAJour();
-      if (dialogueOuvert === d) majAPropos(d);  // sur place : rouvrir ferait scintiller la page
-    };
-  }
+  $(".nom-logo", d).insertAdjacentHTML("afterbegin", `<svg viewBox="7.8 6.6 15.7 19.8" aria-hidden="true">
+    <mask id="oeil-a-propos" maskUnits="userSpaceOnUse" x="7" y="6" width="17" height="21">
+      <rect x="7" y="6" width="17" height="21" fill="#fff"/><circle cx="20.293" cy="8.261" r="1.05" fill="#000"/></mask>
+    <g transform="translate(.2 .8)" mask="url(#oeil-a-propos)"><path d="${serpent}"/></g></svg>`);
+  $(".python", d).textContent = "Python " + infos.python;
+  $(".lien-github", d).onclick = ouvrirPageProjet;
+  const croix = creer("button", "fermer-a-propos");
+  croix.dataset.icone = "fermer";
+  croix.setAttribute("aria-label", "Fermer");
+  croix.onclick = fermerDialogue;
+  d.prepend(croix);
   majAPropos(d);
   ouvrirDialogue(d);
+  d.tabIndex = -1;
+  d.focus();  // pas un des liens : il s'afficherait comme sélectionné
 }
 
-/* Ligne « Dernière version » et boutons, selon ce que la vérification a trouvé. */
+function ouvrirTelechargement() {
+  if (api.ouvrir_page_telechargement) api.ouvrir_page_telechargement();
+  else window.open(infos.pageTelechargement, "_blank", "noopener");
+}
+
+function ouvrirPageProjet() {
+  if (api.ouvrir_page_projet) api.ouvrir_page_projet();
+  else window.open(infos.pageProjet, "_blank", "noopener");
+}
+
+/* Ligne de la version, et bouton « Télécharger » quand une nouvelle version existe.
+   (La vérification se désactive dans le fichier de réglages : verifier_mises_a_jour.) */
 function majAPropos(d) {
-  const derniere = $(".derniere", d), pied = $(".pied-dialogue", d);
-  derniere.textContent = "";
-  pied.textContent = "";
-  const bouton = (texte, style, action) => {
-    const b = creer("button", "bouton " + style, texte);
-    b.onclick = action;
-    pied.appendChild(b);
-  };
-  const ouvrirGithub = () => (api.ouvrir_page_telechargement ? api.ouvrir_page_telechargement()
-    : window.open(infos.pageTelechargement, "_blank", "noopener"));
+  const ligne = $(".version", d);
+  ligne.textContent = "Version " + infos.version;
+  const ancien = $(".telecharger", d);
+  if (ancien) ancien.remove();
   if (infosMaj && infosMaj.plusRecente) {
-    derniere.appendChild(creer("span", "nouvelle", infosMaj.derniere + " · Nouvelle"));
-  } else if (infosMaj && !infosMaj.verifier) {
-    derniere.innerHTML = '<span class="discret">Vérification désactivée</span>';
+    const b = creer("button", "telecharger", "Télécharger la " + infosMaj.derniere);
+    b.dataset.icone = "mise-a-jour";
+    b.onclick = () => { ouvrirTelechargement(); fermerDialogue(); };
+    $(".python", d).after(b);  // sous Python : le numéro de Squama reste lié au sien
+    placerIcones(d);
   } else if (infosMaj && infosMaj.derniere) {
-    derniere.innerHTML = '<span class="a-jour">✓ À jour</span>';
-  } else {
-    derniere.innerHTML = '<span class="discret">Pas encore vérifiée</span>';
-  }
-  if (infosMaj && infosMaj.plusRecente) {
-    bouton("Plus tard", "lien", fermerDialogue);
-    bouton("Télécharger la " + infosMaj.derniere, "principal", () => { ouvrirGithub(); fermerDialogue(); });
-  } else {
-    bouton("Voir sur GitHub", "lien", ouvrirGithub);
-    bouton("Fermer", "principal", fermerDialogue);
+    ligne.append(" · ", creer("span", "a-jour", "À jour"));
   }
 }
 
@@ -1620,7 +1729,7 @@ async function demarrer() {
   if (infos.enregistrerSous === false) $("#btn-plus-enregistrer").hidden = true;
   envoyerZoneEditeur();
   $("#numero-version").textContent = infos.version;
-  $("#badge-version").dataset.aide = `Squamata ${infos.version} · Python ${infos.python}`;
+  $("#badge-version").dataset.aide = `Squama ${infos.version} · Python ${infos.python}`;
   $("#badge-version").onclick = aPropos;
   // Nouvelle version ? (application, et version web : le site qui l'héberge peut être en retard)
   if (api.mise_a_jour) setTimeout(verifierMiseAJour, 3000);
@@ -1690,13 +1799,14 @@ document.addEventListener("mousedown", (e) => {
   if (e.button === 2 && api && api.clic_droit_sur_code) api.clic_droit_sur_code(!!e.target.closest("#editeur"));
 }, true);
 
-/* macOS : menu « À propos de Squamata ». Pas par-dessus une question en cours (enregistrer…). */
+/* macOS : menu « À propos de Squama ». Pas par-dessus une question en cours (enregistrer…). */
 function aProposDepuisLeMenu() {
   if (!infos || (dialogueOuvert && !dialogueOuvert.classList.contains("a-propos"))) return;
   aPropos();
 }
 
-window.squamata = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers, commenter, aPropos: aProposDepuisLeMenu };
+window.squama = { recevoir, demanderFermeture, etatOnglets, ouvrirFichiers, commenter, aPropos: aProposDepuisLeMenu };
 
 if (window.pywebview && window.pywebview.api && window.pywebview.api.demarrer) demarrer();
 else window.addEventListener("pywebviewready", demarrer, { once: true });
+

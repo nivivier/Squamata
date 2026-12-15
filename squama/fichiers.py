@@ -14,7 +14,7 @@ def ecrire(chemin, texte):
     chemin = os.path.realpath(chemin)  # un lien symbolique reste un lien : on écrit dans sa cible
     dossier = os.path.dirname(chemin)
     try:
-        descripteur, provisoire = tempfile.mkstemp(prefix=".squamata-", suffix=".tmp", dir=dossier)
+        descripteur, provisoire = tempfile.mkstemp(prefix=".squama-", suffix=".tmp", dir=dossier)
     except OSError:
         # Dossier où l'on peut modifier le fichier mais pas en créer un autre : écriture directe.
         with open(chemin, "w", encoding="utf-8", newline="\n") as f:

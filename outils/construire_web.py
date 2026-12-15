@@ -1,16 +1,16 @@
-"""Construit la version web de Squamata (Python dans le navigateur, grâce à Pyodide).
+"""Construit la version web de Squama (Python dans le navigateur, grâce à Pyodide).
 
-    .venv/bin/python outils/construire_web.py            construit dist/web/ et dist/Squamata-web.zip
+    .venv/bin/python outils/construire_web.py            construit dist/web/ et dist/Squama-web.zip
     .venv/bin/python outils/construire_web.py --servir   construit puis ouvre http://localhost:8766
 
 Le résultat est un site statique : il suffit de copier le contenu de dist/web/
 sur n'importe quel hébergement (mutualisé, GitHub Pages…), sans PHP ni base de données.
 
 Ce qui est assemblé :
-  - l'interface de l'application (squamata/ui/), sans modification ;
+  - l'interface de l'application (squama/ui/), sans modification ;
   - web/api-web.js, qui remplace la partie Python de l'application ;
   - web/worker.js et web/execution_web.py, qui exécutent le programme de l'élève ;
-  - squamata/erreurs.py, les mêmes explications d'erreur que l'application
+  - squama/erreurs.py, les mêmes explications d'erreur que l'application
     (avec execution_web.py, dans python.json : les hébergeurs refusent souvent les .py) ;
   - Pyodide (Python compilé pour le navigateur), téléchargé une seule fois puis gardé
     dans build/ : les empreintes SHA-256 ci-dessous garantissent qu'il n'a pas été modifié.
@@ -29,12 +29,12 @@ import zipfile
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RACINE)
-from squamata import VERSION, mises_a_jour, parametres  # noqa: E402
+from squama import VERSION, mises_a_jour, parametres  # noqa: E402
 
 SOURCE_WEB = os.path.join(RACINE, "web")
-SOURCE_UI = os.path.join(RACINE, "squamata", "ui")
+SOURCE_UI = os.path.join(RACINE, "squama", "ui")
 SORTIE = os.path.join(RACINE, "dist", "web")
-ARCHIVE = os.path.join(RACINE, "dist", "Squamata-web.zip")
+ARCHIVE = os.path.join(RACINE, "dist", "Squama-web.zip")
 
 # Pour changer de version de Pyodide : modifier PYODIDE_VERSION, supprimer les
 # empreintes, lancer le script (il affiche les nouvelles), puis les recopier ici.
@@ -82,7 +82,7 @@ def preparer_pyodide():
 
 def infos_python():
     """Ce que l'auto-complétion doit connaître (mots-clés, fonctions, modules)."""
-    from squamata.interface import _contenu_modules
+    from squama.interface import _contenu_modules
 
     with open(os.path.join(CACHE_PYODIDE, "pyodide-lock.json"), encoding="utf-8") as f:
         version_python = json.load(f)["info"]["python"]
@@ -98,7 +98,9 @@ def infos_python():
                                    if not n.startswith("_") and n not in ABSENTS_WEB),
         "reglages": parametres.regles_interface(),  # défauts, choix et bornes (voir api-web.js)
         "limites": parametres.LIMITES,
+        "tailleMaxFichier": parametres.TAILLE_MAX_FICHIER,
         "pageTelechargement": mises_a_jour.PAGE_TELECHARGEMENT,
+        "pageProjet": mises_a_jour.PAGE_PROJET,
         "urlVersion": mises_a_jour.URL_VERSION,  # dernière version publiée (voir api-web.js)
     }
 
@@ -164,9 +166,9 @@ def construire():
     # refusent d'envoyer des fichiers .py (erreur 403) ou essaient de les exécuter.
     fichiers_python = {
         "execution_web.py": os.path.join(SOURCE_WEB, "execution_web.py"),
-        "squamata/__init__.py": os.path.join(RACINE, "squamata", "__init__.py"),
-        "squamata/erreurs.py": os.path.join(RACINE, "squamata", "erreurs.py"),
-        "squamata/execution_eleve.py": os.path.join(RACINE, "squamata", "execution_eleve.py"),
+        "squama/__init__.py": os.path.join(RACINE, "squama", "__init__.py"),
+        "squama/erreurs.py": os.path.join(RACINE, "squama", "erreurs.py"),
+        "squama/execution_eleve.py": os.path.join(RACINE, "squama", "execution_eleve.py"),
     }
     paquet = {}
     for nom, chemin in fichiers_python.items():
@@ -179,8 +181,8 @@ def construire():
     with open(os.path.join(SORTIE, "infos-python.json"), "w", encoding="utf-8") as f:
         json.dump(infos_python(), f, ensure_ascii=False)
 
-    # Dernière version publiée, lue par la page de présentation (et plus tard par l'application
-    # pour signaler une mise à jour) : un tout petit fichier, à la place de l'API GitHub.
+    # Dernière version publiée, lue par la page de présentation, l'application et la version web
+    # pour signaler une mise à jour (voir mises_a_jour.py) : un tout petit fichier, à la place de l'API GitHub.
     with open(os.path.join(SORTIE, "version.json"), "w", encoding="utf-8") as f:
         json.dump({"version": VERSION}, f)
 
