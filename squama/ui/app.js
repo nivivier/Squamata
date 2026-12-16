@@ -1483,7 +1483,7 @@ function aPropos() {
     <p class="python"></p>
     <p class="description">Un éditeur Python simple, léger, avec les messages d'erreur en français,
       pour apprendre à programmer.</p>
-    <button class="lien-github">Code source sur GitHub</button>`);
+    <button class="lien-site">squama.app</button>`);
   // Le serpent seul (sans le carré), recadré sur son tracé ; l'œil est un trou, comme sur l'icône.
   const serpent = $("#badge-version svg path").getAttribute("d");
   $(".nom-logo", d).insertAdjacentHTML("afterbegin", `<svg viewBox="7.8 6.6 15.7 19.8" aria-hidden="true">
@@ -1491,7 +1491,7 @@ function aPropos() {
       <rect x="7" y="6" width="17" height="21" fill="#fff"/><circle cx="20.293" cy="8.261" r="1.05" fill="#000"/></mask>
     <g transform="translate(.2 .8)" mask="url(#oeil-a-propos)"><path d="${serpent}"/></g></svg>`);
   $(".python", d).textContent = "Python " + infos.python;
-  $(".lien-github", d).onclick = ouvrirPageProjet;
+  $(".lien-site", d).onclick = ouvrirPageProjet;
   const croix = creer("button", "fermer-a-propos");
   croix.dataset.icone = "fermer";
   croix.setAttribute("aria-label", "Fermer");

@@ -19,16 +19,19 @@ L'éditeur de code est [CodeMirror 6](https://codemirror.net/). Elle s'adapte à
 
 ## Utiliser Squama (élèves)
 
+Sans rien installer : **[web.squama.app](https://web.squama.app/)**, dans le navigateur.
+Présentation : [squama.app](https://squama.app/).
+
 Télécharger la dernière version pour son système :
 
 | Système | Téléchargement |
 |---|---|
-| Windows 10 / 11 | [Squama-windows.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-windows.zip) |
-| macOS | [Squama-macos.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-macos.zip) |
-| Linux | [Squama-linux.tar.gz](https://github.com/nivivier/Squamata/releases/latest/download/Squama-linux.tar.gz) |
-| Site web (à héberger) | [Squama-web.zip](https://github.com/nivivier/Squamata/releases/latest/download/Squama-web.zip) — voir « Version web » plus bas |
+| Windows 10 / 11 | [Squama-windows.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-windows.zip) |
+| macOS | [Squama-macos.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-macos.zip) |
+| Linux | [Squama-linux.tar.gz](https://github.com/nivivier/squama/releases/latest/download/Squama-linux.tar.gz) |
+| Site web (à héberger) | [Squama-web.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-web.zip) — voir « Version web » plus bas |
 
-Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/Squamata/releases).
+Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/squama/releases).
 Décompresser l'archive, puis :
 
 - **Windows** (10 ou 11, avec WebView2, déjà présent sur ces versions) : ouvrir le dossier `Squama` et lancer `Squama.exe`.

@@ -186,6 +186,9 @@ def construire():
     with open(os.path.join(SORTIE, "version.json"), "w", encoding="utf-8") as f:
         json.dump({"version": VERSION}, f)
 
+    construire_site()
+    construire_ancienne_adresse()
+
     with zipfile.ZipFile(ARCHIVE, "w", zipfile.ZIP_DEFLATED) as z:
         for dossier, _, fichiers in os.walk(SORTIE):
             for nom in fichiers:
@@ -194,6 +197,50 @@ def construire():
     taille = sum(os.path.getsize(os.path.join(d, n)) for d, _, fs in os.walk(SORTIE) for n in fs)
     print("Version web construite : %s (%.1f Mo), archive %s"
           % (os.path.relpath(SORTIE, RACINE), taille / 1e6, os.path.relpath(ARCHIVE, RACINE)))
+
+
+def construire_site():
+    """dist/site : la page de présentation (squama.app), avec version.json, lu par l'application
+    et la version web. Le dossier site/ n'est pas dans le dépôt : rien à faire s'il manque."""
+    source = os.path.join(RACINE, "site")
+    if not os.path.isdir(source):
+        return
+    sortie = os.path.join(RACINE, "dist", "site")
+    shutil.rmtree(sortie, ignore_errors=True)
+    shutil.copytree(source, sortie, ignore=shutil.ignore_patterns(".DS_Store"))
+    with open(os.path.join(sortie, "version.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": VERSION}, f)
+    # Numéro de version écrit directement dans la page (affiché même si version.json ne se charge pas).
+    page = os.path.join(sortie, "index.html")
+    with open(page, encoding="utf-8") as f:
+        texte = f.read()
+    texte = texte.replace('<span id="version"></span>', '<span id="version"> · v%s</span>' % VERSION)
+    with open(page, "w", encoding="utf-8") as f:
+        f.write(texte)
+    print("Site construit : dist/site (à envoyer sur squama.app)")
+
+
+def construire_ancienne_adresse():
+    """dist/ancienne-adresse : à mettre à la place de nvivier.com/squamata. Les applications
+    jusqu'à la 0.4.0 y lisent encore version.json ; le reste mène à la nouvelle version web."""
+    sortie = os.path.join(RACINE, "dist", "ancienne-adresse")
+    shutil.rmtree(sortie, ignore_errors=True)
+    os.makedirs(sortie)
+    with open(os.path.join(sortie, "version.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": VERSION}, f)
+    with open(os.path.join(sortie, ".htaccess"), "w", encoding="utf-8") as f:
+        f.write("""# Ancienne adresse de Squama : tout mène à https://web.squama.app/, sauf version.json,
+# que les applications jusqu'à la 0.4.0 lisent encore ici.
+<IfModule mod_headers.c>
+  <Files "version.json">
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+RewriteEngine On
+RewriteRule ^version\\.json$ - [L]
+RewriteRule ^(.*)$ https://web.squama.app/$1 [L,R=301]
+""")
 
 
 class Serveur(http.server.SimpleHTTPRequestHandler):

@@ -1108,8 +1108,8 @@ kbd {
 .a-propos .python { margin-top: 2px; font-size: 10px; color: var(--texte-discret); font-variant-numeric: tabular-nums; }
 .a-propos button { border: none; font: inherit; cursor: default; }
 /* Vert (comme Exécuter et « À jour ») : on voit tout de suite qu'on peut cliquer. */
-.a-propos .lien-github { margin-top: 18px; padding: 0; background: none; font-size: 12px; color: var(--succes); cursor: pointer; }
-.a-propos .lien-github:hover { color: var(--succes-survol); text-decoration: underline; text-underline-offset: 3px; }
+.a-propos .lien-site { margin-top: 18px; padding: 0; background: none; font-size: 12px; color: var(--succes); cursor: pointer; }
+.a-propos .lien-site:hover { color: var(--succes-survol); text-decoration: underline; text-underline-offset: 3px; }
 /* Nouvelle version : pastille aux couleurs d'Exécuter, sous le numéro. */
 .a-propos .telecharger {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 12px;

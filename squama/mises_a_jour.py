@@ -16,9 +16,9 @@ import sys
 import urllib.error
 import urllib.request
 
-URL_VERSION = "https://nvivier.com/squamata/version.json"
-PAGE_TELECHARGEMENT = "https://github.com/nivivier/Squamata/releases/latest"
-PAGE_PROJET = "https://github.com/nivivier/Squamata"  # « Code source sur GitHub »
+URL_VERSION = "https://squama.app/version.json"  # publié avec le site (voir construire_web.py)
+PAGE_TELECHARGEMENT = "https://squama.app/#telechargements"  # le site propose le fichier du bon système
+PAGE_PROJET = "https://squama.app/"  # lien de la fenêtre « À propos » (le site mène à GitHub)
 DELAI = 5  # secondes
 
 
