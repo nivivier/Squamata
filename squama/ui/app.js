@@ -556,7 +556,7 @@ function majOnglets() {
   for (const o of onglets) {
     const modifie = estModifie(o);
     const el = creer("div", "onglet" + (o === actif ? " actif" : "") + (modifie ? " modifie" : "")
-      + (o.confirme && !modifie ? " enregistre" : "") + (o.erreur ? " avec-erreur" : ""));
+      + (o.confirme && !modifie ? " enregistre" : ""));
     el.setAttribute("role", "tab");
     el.setAttribute("aria-selected", o === actif);
     el.dataset.aide = o.erreur ? o.nom + " : contient une erreur" : o.nom;
@@ -893,6 +893,7 @@ sortie.addEventListener("mouseup", () => {
 $("#btn-effacer").onclick = () => {
   const avaitSaisie = !!saisie;
   viderConsole();
+  if (!enCours) definirEtat(null);  // « Erreur », « Terminé »… ne concernent plus rien d'affiché
   if (avaitSaisie) { afficherSaisie(); if (!ecranTactile()) saisie.focus(); }
 };
 
