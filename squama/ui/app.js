@@ -12,7 +12,7 @@ const {
   history, defaultKeymap, historyKeymap, indentWithTab, indentOnInput, bracketMatching, indentUnit,
   syntaxHighlighting, HighlightStyle, syntaxTree, autocompletion, completionKeymap, closeBrackets,
   closeBracketsKeymap, searchKeymap, highlightSelectionMatches, setDiagnostics, lintGutter, python, tags: t,
-  lineComment, lineUncomment, toggleComment, undo, redo,
+  lineComment, lineUncomment, toggleComment, undo, redo, undoDepth, redoDepth,
 } = CM;
 
 let api = null;          // pont vers Python (pywebview.api)
@@ -450,6 +450,7 @@ function creerEditeur() {
                { key: "Mod-Shift-7", run: toggleComment },
                { key: "Mod-Shift-/", run: toggleComment }]),
     EditorView.updateListener.of((maj) => {
+      if (maj.transactions.length) majHistorique();
       if (maj.docChanged) {
         actif.modifieDepuisRappel = true;
         if (!actif.dernierRappel) actif.dernierRappel = Date.now();
@@ -515,6 +516,7 @@ function activerOnglet(o) {
     }
     actif = o;
     vue.setState(o.etat);
+    majHistorique();
     vue.scrollDOM.scrollTop = o.defilement;
     majOnglets();
     majModification();
@@ -1545,6 +1547,12 @@ for (const [id, commande] of [["#btn-annuler", undo], ["#btn-refaire", redo]]) {
   $(id).addEventListener("pointerdown", (e) => e.preventDefault());
   $(id).addEventListener("mousedown", (e) => e.preventDefault());
   $(id).onclick = () => commande(vue);
+}
+// Rien à annuler (ou à refaire) : le bouton est grisé.
+function majHistorique() {
+  if (!vue) return;
+  $("#btn-annuler").disabled = undoDepth(vue.state) === 0;
+  $("#btn-refaire").disabled = redoDepth(vue.state) === 0;
 }
 
 /* Zoom à la molette et au trackpad : Ctrl + molette (Cmd + molette sur Mac) et pincement,

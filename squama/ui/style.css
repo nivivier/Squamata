@@ -757,6 +757,7 @@ button { font: inherit; color: inherit; }
 .groupe-historique { display: none; gap: 2px; }
 @media (pointer: coarse) { .groupe-historique { display: flex; } }
 .groupe-historique .bouton-outil { padding: 0 8px; }
+.groupe-historique .bouton-outil:disabled { opacity: 0.35; background: none; }
 .barre-outils.icones-seules .bouton-outil { padding: 0 8px; }
 .barre-outils.icones-seules #btn-executer > span:not([data-icone]),
 .barre-outils.icones-seules #btn-arreter > span:not([data-icone]) { display: none; }
