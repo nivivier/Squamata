@@ -491,6 +491,11 @@ body.console-plein-ecran .ligne-info { margin-right: var(--place-sortir, 130px);
 .en-plein-ecran, body.console-plein-ecran .hors-plein-ecran { display: none; }
 body.console-plein-ecran .en-plein-ecran { display: block; }
 .sortir-plein-ecran:hover { color: var(--texte); background: var(--fond-survol); }
+/* Version web sur téléphone (vertical, ou horizontal : peu de hauteur) : pas de plein écran,
+   l'écran est déjà petit et l'éditeur et la console se partagent toute la place. Tablettes : inchangé. */
+@media (max-width: 500px), (pointer: coarse) and (max-height: 500px) {
+  body.version-web #btn-plein-ecran, body.version-web #btn-plein-ecran-editeur { display: none; }
+}
 .sortir-plein-ecran.estompe { opacity: 0.35; }
 .sortir-plein-ecran.estompe:hover, .sortir-plein-ecran:focus-visible { opacity: 1; }
 /* Guides d'indentation (voir guidesIndentation dans app.js) : un trait très pâle tous les 4 caractères. */
@@ -986,6 +991,9 @@ kbd {
    Toute la carte suit la taille du texte de la console. */
 .carte-erreur {
   margin: 10px 0 8px;
+  /* Largeur du contenu (sans dépasser la console) : les trois bandes prennent la largeur de la plus large. */
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   font-family: var(--police-ui);
@@ -1051,6 +1059,11 @@ kbd {
 .carte-erreur .ouvrir-conseil svg.icone { width: 1.15em; height: 1.15em; stroke-width: 2.4; transform: rotate(-90deg); transition: transform 0.15s; }
 .carte-erreur .ouvrir-conseil[aria-expanded="true"] svg.icone { transform: none; }
 .carte-erreur .texte-conseil { display: block; color: var(--texte); }
+/* Conseil et message Python cachés : ils comptent quand même dans la largeur de la carte,
+   qui ne change donc pas quand on les ouvre. */
+.carte-erreur .texte-conseil[hidden], .carte-erreur .message-original[hidden] {
+  display: block !important; height: 0; margin: 0; overflow: hidden; visibility: hidden;
+}
 
 /* Dialogues */
 #voile {

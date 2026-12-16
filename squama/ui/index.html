@@ -95,13 +95,12 @@
         <button class="bouton-icone petit" id="btn-position-console" data-icone="console-droite" data-aide="Mettre la console à droite"></button>
         <button class="bouton-icone petit" id="btn-plein-ecran" data-icone="plein-ecran" data-aide="Console en plein écran"></button>
       </div>
-      <div id="sortie" tabindex="-1">
-        <div id="accueil-console" class="accueil">
+      <!-- Rien entre #sortie et le message : la console garde les retours à la ligne (pre-wrap). -->
+      <div id="sortie" tabindex="-1"><div id="accueil-console" class="accueil">
           <p class="hors-plein-ecran">Clique sur <strong>Exécuter</strong> pour lancer ton programme.</p>
           <p class="en-plein-ecran">Appuie sur <kbd>F5</kbd> pour lancer ton programme.</p>
           <p class="discret">Ce que ton programme affiche apparaîtra ici.</p>
-        </div>
-      </div>
+        </div></div>
     </section>
   </main>
   <button id="sortir-plein-ecran" class="sortir-plein-ecran" hidden><kbd>Échap</kbd> pour sortir</button>

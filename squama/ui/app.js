@@ -217,7 +217,9 @@ const themeEditeur = EditorView.theme({
   "&": { backgroundColor: "var(--code-fond)", color: "var(--texte)", height: "100%" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--police-code)", lineHeight: "1.6", overflow: "auto" },
-  ".cm-content": { padding: "10px 0 40vh", caretColor: "var(--code-curseur)" },
+  // Un peu de place sous la dernière ligne, sans plus : une grande marge (40 % de l'écran)
+  // faisait apparaître l'ascenseur dès cinq ou six lignes.
+  ".cm-content": { padding: "10px 0 4.8em", caretColor: "var(--code-curseur)" },
   ".cm-line": { padding: "0 16px 0 6px" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--code-curseur)", borderLeftWidth: "2px" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
@@ -1372,6 +1374,12 @@ for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) {
 $("#btn-plein-ecran").onclick = () => basculerPleinEcran("console");
 $("#btn-plein-ecran-editeur").onclick = () => basculerPleinEcran("editeur");
 $("#sortir-plein-ecran").onclick = () => basculerPleinEcran(null);
+// Version web sur téléphone : pas de plein écran (boutons masqués, voir style.css). Si on y était
+// déjà (tablette tournée, fenêtre réduite), on en sort.
+const ecranTelephone = window.matchMedia("(max-width: 500px), (pointer: coarse) and (max-height: 500px)");
+ecranTelephone.addEventListener("change", () => {
+  if (ecranTelephone.matches && pleinEcran && document.body.classList.contains("version-web")) basculerPleinEcran(null);
+});
 
 /* Bornes des réglages : données par Python (parametres.py), la seule source. */
 let LIMITES = null;  // { taille_police: [min, max], ... }
