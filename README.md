@@ -26,15 +26,19 @@ Télécharger la dernière version pour son système :
 
 | Système | Téléchargement |
 |---|---|
-| Windows 10 / 11 | [Squama-windows.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-windows.zip) |
+| Windows 10 / 11 | [Squama-windows-installation.exe](https://github.com/nivivier/squama/releases/latest/download/Squama-windows-installation.exe) (installateur) ou [Squama-windows.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-windows.zip) (version portable) |
 | macOS | [Squama-macos.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-macos.zip) |
 | Linux | [Squama-linux.tar.gz](https://github.com/nivivier/squama/releases/latest/download/Squama-linux.tar.gz) |
 | Site web (à héberger) | [Squama-web.zip](https://github.com/nivivier/squama/releases/latest/download/Squama-web.zip) — voir « Version web » plus bas |
 
 Les versions précédentes sont dans l'onglet [*Releases*](https://github.com/nivivier/squama/releases).
-Décompresser l'archive, puis :
 
-- **Windows** (10 ou 11, avec WebView2, déjà présent sur ces versions) : ouvrir le dossier `Squama` et lancer `Squama.exe`.
+- **Windows, installateur** : lancer `Squama-windows-installation.exe`. Par défaut, Squama s'installe pour
+  l'utilisateur seul, sans droits administrateur (menu Démarrer, désinstallation dans *Paramètres > Applications*,
+  « Ouvrir avec » pour les fichiers `.py`). Une nouvelle version s'installe par-dessus l'ancienne.
+  Déploiement par un service informatique, pour tous les utilisateurs :
+  `Squama-windows-installation.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS`.
+- **Windows, version portable** (10 ou 11, avec WebView2, déjà présent sur ces versions) : décompresser le zip, ouvrir le dossier `Squama` et lancer `Squama.exe`.
   Si Windows affiche « Windows a protégé votre ordinateur », cliquer sur *Informations complémentaires* puis *Exécuter quand même*.
   Sur un lecteur réseau, garder le fichier `Squama.exe.config` à côté de `Squama.exe` : sans lui,
   Windows refuse de charger une partie de l'application (« Failed to resolve Python.Runtime.Loader.Initialize »).

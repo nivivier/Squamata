@@ -64,6 +64,17 @@ jobs:
         if: runner.os == 'Windows'
         run: Compress-Archive -Path dist/Squama -DestinationPath ${{ matrix.archive }}
 
+      # Installateur classique (assistant, menu Démarrer, désinstallation dans Paramètres),
+      # en plus du zip à utiliser sans installation. Inno Setup est fourni sur les machines
+      # Windows de GitHub ; sinon on l'installe.
+      - name: Installateur (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = python -c "from squama import VERSION; print(VERSION)"
+          & $iscc "/DVersion=$version" outils\installateur_windows.iss
+
       - name: Archive (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/Squama.app ${{ matrix.archive }}
@@ -82,6 +93,18 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: ${{ matrix.archive }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: runner.os == 'Windows'
+        with:
+          name: Squama-windows-installation.exe
+          path: dist/Squama-windows-installation.exe
+
+      - name: Publication (installateur Windows)
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: dist/Squama-windows-installation.exe
 
   # Version web : un site statique (Python dans le navigateur grâce à Pyodide).
   web:
