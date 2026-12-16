@@ -236,7 +236,15 @@
   background: linear-gradient(90deg, #b5efd7, #b9e7f3) fixed;
 }
 :root[data-theme="squama"] .barre-etat { background: linear-gradient(90deg, #b9e7f3, #b5efd7); border-top-color: transparent; }
-:root[data-theme="squama"] #zone-console { background: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2728%27%20height=%2720%27%20viewBox=%270%200%2028%2020%27%3E%3Cg%20fill=%27none%27%20stroke=%27%230d9488%27%20stroke-opacity=%27.04%27%20stroke-width=%271.2%27%3E%3Cpath%20d=%27M0%200c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3Cpath%20d=%27M-14%2010c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3Cpath%20d=%27M14%2010c0%207%206%2010%2014%2010s14-3%2014-10%27/%3E%3C/g%3E%3C/svg%3E") repeat 0 0 / 28px 20px, var(--fond-console); }
+:root[data-theme="squama"] #zone-console { position: relative; isolation: isolate; }
+/* Console du thème Squama : les écailles discrètes du site et de « À propos », qui s'effacent vers le bas. */
+:root[data-theme="squama"] #zone-console::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--executer-fin); opacity: .08;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M0 18A18 18 0 0 1 36 18M-18 36A18 18 0 0 1 18 36M18 36A18 18 0 0 1 54 36' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(#000, transparent);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M0 18A18 18 0 0 1 36 18M-18 36A18 18 0 0 1 18 36M18 36A18 18 0 0 1 54 36' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(#000, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
 :root[data-theme="squama"] .segments.compact button.actif { color: var(--accent); }
 
 /* Adaptations à chaque système : police, couleur d'accent et arrondis natifs. */
@@ -1060,11 +1068,9 @@ kbd {
 .carte-erreur .ouvrir-conseil svg.icone { width: 1.15em; height: 1.15em; stroke-width: 2.4; transform: rotate(-90deg); transition: transform 0.15s; }
 .carte-erreur .ouvrir-conseil[aria-expanded="true"] svg.icone { transform: none; }
 .carte-erreur .texte-conseil { display: block; color: var(--texte); }
-/* Conseil et message Python cachés : ils comptent quand même dans la largeur de la carte,
-   qui ne change donc pas quand on les ouvre. */
-.carte-erreur .texte-conseil[hidden], .carte-erreur .message-original[hidden] {
-  display: block !important; height: 0; margin: 0; overflow: hidden; visibility: hidden;
-}
+/* La largeur de la carte vient de la ligne de code et de l'erreur seulement : le conseil et le
+   message Python, une fois ouverts, prennent la place disponible et passent à la ligne. */
+.carte-erreur .texte-conseil, .carte-erreur .message-original { contain: inline-size; }
 
 /* Dialogues */
 #voile {
@@ -1109,7 +1115,17 @@ kbd {
 .a-propos .nom-logo svg { fill: var(--executer-debut); }
 .a-propos p { margin: 0; }
 /* Croix discrète en haut à droite (Échap ou un clic à côté ferment aussi). */
-.dialogue.a-propos { position: relative; }
+.dialogue.a-propos { position: relative; isolation: isolate; }
+/* Fond d'écailles discrètes, comme sur le site squama.app : elles s'effacent vers le bas.
+   Le motif sert de masque ; la couleur reprend le dégradé du titre. */
+.dialogue.a-propos::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--executer-fin); opacity: .08;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M0 18A18 18 0 0 1 36 18M-18 36A18 18 0 0 1 18 36M18 36A18 18 0 0 1 54 36' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(#000, transparent 85%);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M0 18A18 18 0 0 1 36 18M-18 36A18 18 0 0 1 18 36M18 36A18 18 0 0 1 54 36' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E"), linear-gradient(#000, transparent 85%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+:root[data-theme="sombre"] .dialogue.a-propos::before { background: var(--executer-debut); opacity: .065; }
 .a-propos .fermer-a-propos {
   position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; padding: 0;
   display: grid; place-items: center; border-radius: 6px; background: none; color: var(--texte-discret);
