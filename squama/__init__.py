@@ -1,4 +1,4 @@
 """Squama : un éditeur Python simple pour apprendre à programmer."""
 
 NOM = "Squama"
-VERSION = "0.4.4"
+VERSION = "0.4.5"
