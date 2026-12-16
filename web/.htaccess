@@ -14,11 +14,6 @@
   <FilesMatch "\.(html|css|js|mjs|json)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  # Numéro de la dernière version : lisible depuis un autre site (page de présentation).
-  <Files "version.json">
-    Header always set Access-Control-Allow-Origin "*"
-    Header always set Cross-Origin-Resource-Policy "cross-origin"
-  </Files>
 </IfModule>
 
 # Types de fichiers que certains serveurs ne connaissent pas.

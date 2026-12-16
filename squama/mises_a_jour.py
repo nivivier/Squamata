@@ -1,6 +1,6 @@
 """Une version plus récente de Squama existe-t-elle ?
 
-On lit un tout petit fichier, version.json, publié avec la version web à chaque release
+On lit un tout petit fichier, version.json, publié avec le site squama.app à chaque release
 (outils/construire_web.py). Surtout pas l'API GitHub : 60 demandes par heure et par adresse,
 et toutes les machines d'un établissement sortent souvent par la même adresse.
 

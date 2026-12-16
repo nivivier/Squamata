@@ -64,12 +64,17 @@ def completer_info_plist_mac(app):
     - Elle sait ouvrir les programmes Python. Sans cela, le Finder refuse de lui donner
       un .py (« Squama ne peut pas ouvrir les fichiers au format Script Python ») et
       on ne peut pas glisser un .py sur son icône.
+    - Elle porte son numéro de version (Finder > Lire les informations), au lieu de 0.0.0.
     """
     import plistlib
+
+    from squama import VERSION
 
     chemin = os.path.join(app, "Contents", "Info.plist")
     with open(chemin, "rb") as f:
         infos = plistlib.load(f)
+    infos["CFBundleShortVersionString"] = VERSION
+    infos["CFBundleVersion"] = VERSION
     infos["CFBundleDevelopmentRegion"] = "fr"
     infos["CFBundleLocalizations"] = ["fr"]
     infos["CFBundleDocumentTypes"] = [{

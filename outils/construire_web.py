@@ -181,11 +181,6 @@ def construire():
     with open(os.path.join(SORTIE, "infos-python.json"), "w", encoding="utf-8") as f:
         json.dump(infos_python(), f, ensure_ascii=False)
 
-    # Dernière version publiée, lue par la page de présentation, l'application et la version web
-    # pour signaler une mise à jour (voir mises_a_jour.py) : un tout petit fichier, à la place de l'API GitHub.
-    with open(os.path.join(SORTIE, "version.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": VERSION}, f)
-
     construire_site()
     construire_ancienne_adresse()
 
@@ -200,8 +195,8 @@ def construire():
 
 
 def construire_site():
-    """dist/site : la page de présentation (squama.app), avec version.json, lu par l'application
-    et la version web. Le dossier site/ n'est pas dans le dépôt : rien à faire s'il manque."""
+    """dist/site : la page de présentation (squama.app), avec version.json : la dernière version
+    publiée, lue par l'application et la version web (voir mises_a_jour.py). Le dossier site/ n'est pas dans le dépôt : rien à faire s'il manque."""
     source = os.path.join(RACINE, "site")
     if not os.path.isdir(source):
         return
@@ -256,9 +251,6 @@ class Serveur(http.server.SimpleHTTPRequestHandler):
         if not os.environ.get("SANS_ENTETES"):
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        if self.path.split("?")[0].endswith("/version.json"):
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
         if "/pyodide/" not in self.path:
             self.send_header("Cache-Control", "no-store")
         super().end_headers()
