@@ -1,4 +1,4 @@
-# Squama
+<h1><a href="https://squama.app/"><img src="docs/logo-squama.png" alt="Squama" width="300"></a></h1>
 
 Un éditeur Python **simple**, **léger** et **en français**, pour apprendre à programmer dans l’enseignement secondaire.
 
@@ -114,6 +114,7 @@ Avec `SQUAMA_DEBUG=1`, l'application ouvre les outils de développement du moteu
 | `squama/ressources/` | Icônes de l'application (.icns, .ico, .png), générées par `outils/icones.py` |
 | `web/` | Version web : `api-web.js` (remplace `interface.py`), `worker.js` et `execution_web.py` (exécution avec Pyodide), `sw.js`, `.htaccess` |
 | `outils/construire_web.py` | Assemble la version web dans `dist/web/` (télécharge et vérifie Pyodide) |
+| `outils/video_erreur.mjs` | Enregistre la vidéo de démonstration du site (Chrome, Node et ffmpeg) |
 | `interface_src/` | Sert uniquement à mettre à jour CodeMirror (`npm install && npm run build`) |
 
 ### Améliorer un message d'erreur
