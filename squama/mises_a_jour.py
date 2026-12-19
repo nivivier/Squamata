@@ -1,8 +1,8 @@
 """Une version plus récente de Squama existe-t-elle ?
 
-On lit un tout petit fichier, version.json, publié avec le site squama.app à chaque release
-(outils/construire_web.py). Surtout pas l'API GitHub : 60 demandes par heure et par adresse,
-et toutes les machines d'un établissement sortent souvent par la même adresse.
+On lit un tout petit fichier, squama.app/version.json, calculé sur le serveur (version.php du
+site) à partir des releases GitHub. Pas l'API GitHub directement : 60 demandes par heure et par
+adresse, et toutes les machines d'un établissement sortent souvent par la même adresse.
 
 Une seule vérification par jour (date gardée dans les réglages), en arrière-plan, délai court,
 aucun identifiant envoyé. En cas d'échec (pas de réseau, proxy, pare-feu) : rien ne s'affiche.
@@ -16,7 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 
-URL_VERSION = "https://squama.app/version.json"  # publié avec le site (voir construire_web.py)
+URL_VERSION = "https://squama.app/version.json"  # calculé par version.php sur squama.app (dernière release GitHub)
 PAGE_TELECHARGEMENT = "https://squama.app/#telechargements"  # le site propose le fichier du bon système
 PAGE_PROJET = "https://squama.app/"  # lien de la fenêtre « À propos » (le site mène à GitHub)
 DELAI = 5  # secondes
